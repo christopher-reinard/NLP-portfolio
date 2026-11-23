@@ -72,3 +72,12 @@ class MyDetector:
     uv run python -m src.safety_guardrails.evaluate src.safety_guardrails.my_module:MyDetector --data data/test.jsonl
 
 It prints precision, recall and F1 per label (exact span match), micro F1 per source and language, and the false-positive rate: the share of texts without masked PII in which the detector flags something that would be masked.
+
+### Fine-tuned transformer
+
+`train_transformer.py` fine-tunes `FacebookAI/xlm-roberta-base` for token classification on `data/train.jsonl`, keeps the checkpoint with the lowest dev loss and saves it to `models/xlmr-pii` (not tracked by git). Character spans become BIO tags per subword token through the tokenizer's offset mapping; `TransformerDetector` maps the predictions back to character spans and strips punctuation at span edges.
+
+    uv run python -m src.safety_guardrails.train_transformer
+    uv run python -m src.safety_guardrails.evaluate src.safety_guardrails.transformer_detector:TransformerDetector --data data/dev.jsonl
+
+`--limit 300 --epochs 1 --batch-size 4` runs a quick smoke test on a CPU. Converting the gold spans to tags and back reproduces 98.8% of them exactly; the rest are spans that end inside a subword token, which no token-level model can match exactly.
