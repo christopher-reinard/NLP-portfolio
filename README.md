@@ -17,8 +17,12 @@ uv sync
 uv run fastapi dev
 ```
 
+# How to run training pipeline:
+1. Put your environment files in a config.env 
+
 ## Dataset Link
 
+Used for playground.ipynb: https://www.kaggle.com/datasets/abhinavwalia95/entity-annotated-corpus
 
 
 ## Extra Notes for PII:
@@ -31,3 +35,5 @@ uv run fastapi dev
     - E = End
     - O = Outside/Not an Entity
     - S = Single Token entity
+
+## Dataset used: 

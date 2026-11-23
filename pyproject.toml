@@ -6,8 +6,27 @@ readme = "README.md"
 authors = [
     { name = "Christopher", email = "christopher.kohar@study.thws.de" }
 ]
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 dependencies = [
+    "datasets>=5.2.0",
     "fastapi[standard]>=0.162.7",
+    "gliner>=0.2.30",
+    "ipykernel>=7.4.0",
+    "lightning[extra]>=2.6.6",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.4",
+    "pandas>=3.1.1",
+    "pandas-stubs>=3.1.0.261029",
+    "presidio-analyzer>=2.2.362",
+    "presidio-anonymizer>=2.2.366",
+    "pydantic-settings>=2.16.3",
+    "scikit-learn>=1.9.1",
+    "torch>=2.15.0",
+    "torchinfo>=1.8.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.5",
 ]
 
