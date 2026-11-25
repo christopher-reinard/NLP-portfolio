@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 import lightning as L
+from lightning.pytorch.callbacks import EarlyStopping
 
 from src.safety_guardrails.r_bilstm_data import RBiLSTMDataModule
 from src.safety_guardrails.r_bilstm_model import LitBiLSTMCRF
@@ -22,13 +23,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-length", type=int, default=512)
     parser.add_argument("--limit", type=int)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--patience", type=int, default=5)
     return parser
 
+def next_output_dir(base: Path) -> Path:
+    version = 0
+    while (base / f"version_{version}").exists():
+        version += 1
+    return base / f"version_{version}"
 
 def main() -> None:
     args = build_parser().parse_args()
     L.seed_everything(args.seed, workers=True)
-    output = Path(args.out)
+    output = next_output_dir(Path(args.out))
     output.mkdir(parents=True, exist_ok=True)
 
     data = RBiLSTMDataModule(
@@ -52,8 +59,14 @@ def main() -> None:
         pad_token_id=data.pad_token_id,
         learning_rate=args.learning_rate,
     )
+    early_stopping = EarlyStopping(
+        monitor="val_loss",
+        patience=args.patience,
+        mode="min",
+    )
     trainer = L.Trainer(
         accelerator="auto",
+        callbacks=[early_stopping],
         devices=1,
         max_epochs=args.epochs,
         default_root_dir=str(output),

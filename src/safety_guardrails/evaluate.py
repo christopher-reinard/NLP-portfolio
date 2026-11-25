@@ -7,8 +7,11 @@ from src.safety_guardrails.labels import MASKED_BY_DEFAULT
 from src.safety_guardrails.spans import Detector, Span
 
 
-def load_detector(target: str) -> Detector:
+def load_detector(target: str, dir: str | None = None) -> Detector:
     module_name, _, attr = target.partition(":")
+    if dir:
+        importlib.import_module(module_name)
+        return getattr(importlib.import_module(module_name), attr)(dir)
     return getattr(importlib.import_module(module_name), attr)()
 
 
@@ -56,10 +59,11 @@ def evaluate(examples: list[Example], predictions: list[list[Span]]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("detector", help="module:ClassName, e.g. src.safety_guardrails.regex_detector:RegexDetector")
+    parser.add_argument("--model-dir", default="models/r-bilstm-pii/version_0", help="path to the trained model directory")
     parser.add_argument("--data", default="data/test.jsonl")
     args = parser.parse_args()
 
-    detector = load_detector(args.detector)
+    detector = load_detector(args.detector, dir=args.model_dir)
     examples = read_jsonl(args.data)
     evaluate(examples, [detector.detect(ex.text) for ex in examples])
 

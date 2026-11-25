@@ -58,3 +58,12 @@ class RBiLSTMDetector:
         lengths = torch.tensor([len(encoded.input_ids)], dtype=torch.long)
         tag_ids = self.model.model.predict(input_ids, lengths)[0]
         return spans_from_predictions(text, encoded.offsets, tag_ids)
+    
+    @torch.no_grad()
+    def filter(self, text: str) -> str:
+        # Returns the input text with PII spans replaced by the class label in brackets, e.g. "My name is John" -> "My name is [PERSON]"
+        spans = self.detect(text)
+        filtered_text = text
+        for span in sorted(spans, key=lambda s: s.start, reverse=True):
+            filtered_text = filtered_text[:span.start] + f"[{span.label}]" + filtered_text[span.end:]
+        return filtered_text
