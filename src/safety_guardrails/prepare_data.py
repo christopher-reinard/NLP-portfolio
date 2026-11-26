@@ -1,4 +1,4 @@
-import argparse
+import hashlib
 import random
 import re
 from pathlib import Path
@@ -9,7 +9,7 @@ from datasets import load_dataset
 from huggingface_hub import HfFileSystem
 
 from src.safety_guardrails.data import Example, read_jsonl, write_jsonl
-from src.safety_guardrails.labels import NER_TO_LABEL, OPENPII_TO_LABEL
+from src.safety_guardrails.labels import HONORIFICS, NER_TO_LABEL, OPENPII_TO_LABEL
 from src.safety_guardrails.spans import Span
 
 SEED = 42
@@ -20,8 +20,7 @@ OPENPII_PARQUET = "datasets/ai4privacy/pii-masking-openpii-1m@refs%2Fconvert%2Fp
 GERMEVAL = "GermanT5/germeval2014"
 CONLL = "lhoestq/conll2003"
 CONLL_TAGS = ("O", "B-PER", "I-PER", "B-ORG", "I-ORG", "B-LOC", "I-LOC", "B-MISC", "I-MISC")
-COMPANY_TERMS_INPUT = Path(__file__).parent / "data" / "pii_company_terms_5k_en_de.jsonl"
-COMPANY_TERMS_OUTPUT = Path(__file__).parent / "data" / "company_terms"
+COMPANY_TERMS = "resources/pii_company_terms_5k_en_de.jsonl"
 
 
 def trim(text: str, span: Span) -> Span:
@@ -98,38 +97,26 @@ def load_ner(name: str, split: str, lang: str, source: str, tag_names: tuple[str
     return [from_bio(row["tokens"], [tag_names[t] for t in row["ner_tags"]], lang, source) for row in ds]
 
 
-def add_company_terms(path: Path = COMPANY_TERMS_INPUT) -> dict[str, list[Example]]:
-    examples = read_jsonl(path)
-    if not examples:
-        raise ValueError(f"No examples found in {path}")
+def template_split(example: Example) -> str:
+    template = example.text
+    for span in sorted(example.spans, key=lambda s: -s.start):
+        template = template[: span.start] + f"<{span.label}>" + template[span.end :]
+    bucket = int(hashlib.md5(re.sub(r"\d", "0", template).encode()).hexdigest(), 16) % 10
+    return "dev" if bucket == 0 else "test" if bucket == 1 else "train"
 
-    by_lang = {lang: [] for lang in LANGS}
-    for example in examples:
-        if example.lang not in by_lang:
-            raise ValueError(f"Unsupported language {example.lang!r} in {path}")
-        by_lang[example.lang].append(example)
 
-    rng = random.Random(SEED)
-    splits = {name: [] for name in ("train", "dev", "test")}
-    for lang in LANGS:
-        examples_for_lang = by_lang[lang]
-        rng.shuffle(examples_for_lang)
-        train_end = int(len(examples_for_lang) * 0.8)
-        dev_end = int(len(examples_for_lang) * 0.9)
-        splits["train"].extend(examples_for_lang[:train_end])
-        splits["dev"].extend(examples_for_lang[train_end:dev_end])
-        splits["test"].extend(examples_for_lang[dev_end:])
-
-    for examples_for_split in splits.values():
-        rng.shuffle(examples_for_split)
+def load_company_terms() -> dict[str, list[Example]]:
+    splits: dict[str, list[Example]] = {"train": [], "dev": [], "test": []}
+    for ex in read_jsonl(COMPANY_TERMS):
+        spans = [
+            Span(s.start, s.end, "JOB_TITLE")
+            if s.label == "TITLE" and ex.text[s.start : s.end] not in HONORIFICS
+            else s
+            for s in ex.spans
+        ]
+        example = Example(ex.text, spans, ex.lang, "company_terms")
+        splits[template_split(example)].append(example)
     return splits
-
-
-def write_company_terms(splits: dict[str, list[Example]], output_dir: Path) -> None:
-    for name, examples in splits.items():
-        path = output_dir / f"{name}.jsonl"
-        write_jsonl(path, examples)
-        print(f"{path}: {len(examples)} examples")
 
 
 def main() -> None:
@@ -154,14 +141,18 @@ def main() -> None:
     rng.shuffle(openpii_eval)
     openpii_dev, openpii_test = openpii_eval[: len(openpii_eval) // 2], openpii_eval[len(openpii_eval) // 2 :]
 
+    company = load_company_terms()
     splits = {
-        "train": openpii_train
+        "train": company["train"]
+        + openpii_train
         + load_ner(GERMEVAL, "train", "de", "germeval14")
         + load_ner(CONLL, "train", "en", "conll2003", CONLL_TAGS),
-        "dev": openpii_dev
+        "dev": company["dev"]
+        + openpii_dev
         + load_ner(GERMEVAL, "validation", "de", "germeval14")
         + load_ner(CONLL, "validation", "en", "conll2003", CONLL_TAGS),
-        "test": openpii_test
+        "test": company["test"]
+        + openpii_test
         + load_ner(GERMEVAL, "test", "de", "germeval14")
         + load_ner(CONLL, "test", "en", "conll2003", CONLL_TAGS),
     }

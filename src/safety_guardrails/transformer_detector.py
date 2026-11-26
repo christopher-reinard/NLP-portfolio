@@ -4,8 +4,7 @@ from transformers import AutoModelForTokenClassification, AutoTokenizer
 from src.safety_guardrails.labels import LABELS
 from src.safety_guardrails.spans import Span
 
-TRAINED_LABELS = [label for label in LABELS if label not in {"IBAN", "COMPANY_TERM"}]
-BIO_TAGS = ["O"] + [f"{prefix}-{label}" for label in TRAINED_LABELS for prefix in ("B", "I")]
+BIO_TAGS = ["O"] + [f"{prefix}-{label}" for label in LABELS for prefix in ("B", "I")]
 MAX_LENGTH = 512
 STRIDE = 128
 DEFAULT_MODEL_DIR = "models/xlmr-pii"
@@ -59,6 +58,7 @@ class TransformerDetector:
         self.device = "mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu"
         self.tokenizer = AutoTokenizer.from_pretrained(model_dir)
         self.model = AutoModelForTokenClassification.from_pretrained(model_dir).to(self.device).eval()
+        self.tags = self.model.config.id2label
 
     @torch.no_grad()
     def detect(self, text: str) -> list[Span]:
@@ -81,6 +81,6 @@ class TransformerDetector:
         for window_offsets, window_predictions in zip(offsets, predictions):
             for (start, end), tag_id in zip(window_offsets, window_predictions):
                 if start != end:
-                    tags_by_offset.setdefault((start, end), BIO_TAGS[tag_id])
+                    tags_by_offset.setdefault((start, end), self.tags[tag_id])
         tokens = [(start, end, tag) for (start, end), tag in sorted(tags_by_offset.items())]
         return spans_from_tags(text, tokens)

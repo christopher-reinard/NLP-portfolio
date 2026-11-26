@@ -13,6 +13,7 @@ LABELS = (
     "GENDER",
     "TITLE",
     "COMPANY_TERM",
+    "JOB_TITLE",
 )
 
 KEPT_AS_ATTRIBUTES = frozenset({"AGE", "GENDER", "TITLE"})
@@ -41,3 +42,5 @@ OPENPII_TO_LABEL = {
 }
 
 NER_TO_LABEL = {"PER": "PERSON", "LOC": "LOCATION"}
+
+HONORIFICS = frozenset({"Mr.", "Mrs.", "Ms.", "Dr.", "Prof.", "Herr", "Frau"})

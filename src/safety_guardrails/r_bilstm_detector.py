@@ -4,7 +4,7 @@ from pathlib import Path
 import torch
 
 from src.safety_guardrails.r_bilstm_model import LitBiLSTMCRF
-from src.safety_guardrails.r_tokenization import BIO_TAGS, RTokenization
+from src.safety_guardrails.r_tokenization import RTokenization
 from src.safety_guardrails.spans import Span
 
 DEFAULT_MODEL_DIR = "models/r-bilstm-pii/version_0"
@@ -14,12 +14,13 @@ def spans_from_predictions(
     text: str,
     offsets: list[tuple[int, int]],
     tag_ids: list[int],
+    tags: dict[int, str],
 ) -> list[Span]:
     spans: list[Span] = []
     current: Span | None = None
 
     for (start, end), tag_id in zip(offsets, tag_ids):
-        prefix, _, label = BIO_TAGS[tag_id].partition("-")
+        prefix, _, label = tags[tag_id].partition("-")
         if current and (prefix != "I" or label != current.label):
             spans.append(current)
             current = None
@@ -38,6 +39,7 @@ class RBiLSTMDetector:
         model_path = Path(model_dir)
         with open(model_path / "metadata.json", encoding="utf-8") as file:
             metadata = json.load(file)
+        self.tags = {index: tag for tag, index in metadata["tag2index"].items()}
 
         self.tokenization = RTokenization(
             str(model_path / "tokenizer"),
@@ -57,4 +59,4 @@ class RBiLSTMDetector:
         input_ids = torch.tensor([encoded.input_ids], dtype=torch.long, device=self.device)
         lengths = torch.tensor([len(encoded.input_ids)], dtype=torch.long)
         tag_ids = self.model.model.predict(input_ids, lengths)[0]
-        return spans_from_predictions(text, encoded.offsets, tag_ids)
+        return spans_from_predictions(text, encoded.offsets, tag_ids, self.tags)
