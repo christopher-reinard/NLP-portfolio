@@ -1,28 +1,44 @@
-
 from functools import lru_cache
-from pathlib import Path
 
-from src.safety_guardrails.schemas import ModelEnum
+from detoxify import Detoxify
+
+from src.safety_guardrails.labels import KEPT_AS_ATTRIBUTES
+from src.safety_guardrails.masking import Mapping, mask
 from src.safety_guardrails.r_bilstm_detector import RBiLSTMDetector
+from src.safety_guardrails.regex_detector import RegexDetector
+from src.safety_guardrails.schemas import EntityOut, FilterResponse, ModelEnum
+from src.safety_guardrails.spans import Detector, merge
 from src.safety_guardrails.transformer_detector import TransformerDetector
 
+TOXICITY_THRESHOLD = 0.5
 
-@lru_cache(maxsize=4)
-def _get_bilstm(model_dir: str) -> RBiLSTMDetector :
-    return RBiLSTMDetector(model_dir)
 
-@lru_cache(maxsize=4)
-def _get_transformer(model_dir: str) -> TransformerDetector:
-    return TransformerDetector(model_dir)
+@lru_cache(maxsize=2)
+def get_detector(model: ModelEnum) -> Detector:
+    if model == ModelEnum.BILSTM:
+        return RBiLSTMDetector()
+    return TransformerDetector()
 
-def filter(input_string: str, model_selection: ModelEnum) -> str:
-    detector: RBiLSTMDetector | TransformerDetector
-    file_dir = Path(__file__).parent
-    if model_selection == ModelEnum.BILSTM:
-        model_dir = Path(file_dir) / "inference_models" / "bilstm-pii"
-        detector = _get_bilstm(str(model_dir))
-    elif model_selection == ModelEnum.XLM_R:
-        model_dir = Path(file_dir) / "inference_models" / "xlmr-pii"
-        detector = _get_transformer(str(model_dir))
 
-    return detector.filter(input_string)
+@lru_cache(maxsize=1)
+def get_toxicity_model() -> Detoxify:
+    return Detoxify("multilingual")
+
+
+def toxicity(text: str) -> float:
+    return float(get_toxicity_model().predict(text)["toxicity"])
+
+
+def filter_text(text: str, model: ModelEnum, mapping: Mapping | None = None) -> tuple[FilterResponse, Mapping]:
+    mapping = mapping or Mapping()
+    spans = merge(RegexDetector().detect(text), get_detector(model).detect(text))
+    masked_text, masked = mask(text, spans, mapping)
+    score = toxicity(text)
+    response = FilterResponse(
+        masked_text=masked_text,
+        entities=[EntityOut(start=m.start, end=m.end, label=m.label, placeholder=m.placeholder) for m in masked],
+        attributes=[EntityOut(start=s.start, end=s.end, label=s.label) for s in spans if s.label in KEPT_AS_ATTRIBUTES],
+        toxicity=score,
+        flags={"pii": bool(masked), "toxic": score >= TOXICITY_THRESHOLD},
+    )
+    return response, mapping

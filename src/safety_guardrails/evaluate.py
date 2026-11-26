@@ -9,10 +9,8 @@ from src.safety_guardrails.spans import Detector, Span
 
 def load_detector(target: str, dir: str | None = None) -> Detector:
     module_name, _, attr = target.partition(":")
-    if dir:
-        importlib.import_module(module_name)
-        return getattr(importlib.import_module(module_name), attr)(dir)
-    return getattr(importlib.import_module(module_name), attr)()
+    detector_class = getattr(importlib.import_module(module_name), attr)
+    return detector_class(dir) if dir else detector_class()
 
 
 def f1(tp: int, fp: int, fn: int) -> tuple[float, float, float]:
@@ -59,7 +57,7 @@ def evaluate(examples: list[Example], predictions: list[list[Span]]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("detector", help="module:ClassName, e.g. src.safety_guardrails.regex_detector:RegexDetector")
-    parser.add_argument("--model-dir", default="models/r-bilstm-pii/version_0", help="path to the trained model directory")
+    parser.add_argument("--model-dir", help="model directory, if the detector should not use its default")
     parser.add_argument("--data", default="data/test.jsonl")
     args = parser.parse_args()
 

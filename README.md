@@ -118,3 +118,13 @@ It prints precision, recall and F1 per label (exact span match), micro F1 per so
     uv run python -m src.safety_guardrails.evaluate src.safety_guardrails.transformer_detector:TransformerDetector --data data/dev.jsonl
 
 `--limit 300 --epochs 1 --batch-size 4` runs a quick smoke test on a CPU. Converting the gold spans to tags and back reproduces 98.8% of them exactly; the rest are spans that end inside a subword token, which no token-level model can match exactly.
+
+### API
+
+    uv run fastapi dev
+
+`POST /safety_guardrails/filter` takes `{"input_string": "...", "model_selection": "xlm-r" | "bilstm"}` and returns the masked text, the masked entities with their placeholders, the detected attributes that stay visible (`AGE`, `GENDER`, `TITLE`), the toxicity score from Detoxify (multilingual) and the flags `pii` and `toxic` (score at least 0.5). IBANs are found by a regex with checksum validation; everything else by the selected model. The same value gets the same placeholder, e.g. `[PERSON_1]`.
+
+`POST /safety_guardrails/proxy/v1/chat/completions` is an OpenAI-compatible proxy. It masks every message, forwards the request to `{X-Upstream-Base-Url}/chat/completions` (default `https://api.openai.com/v1`, or `PROXY_UPSTREAM_BASE_URL`) with the caller's `Authorization` header, and puts the original values back into the answer. `X-Guardrail-Model` selects the detector. Streaming is turned off. The response headers `X-Guardrail-Masked` and `X-Guardrail-Toxicity` report how many values were masked and the highest toxicity score.
+
+Models are loaded from `models/xlmr-pii` and `models/r-bilstm-pii/version_0`.
