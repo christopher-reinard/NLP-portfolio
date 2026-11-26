@@ -10,7 +10,6 @@ class ModelEnum(str, Enum):
 
 class FilterRequest(BaseModel):
     input_string: str
-    model_selection: ModelEnum = ModelEnum.XLM_R
 
 
 class EntityOut(BaseModel):

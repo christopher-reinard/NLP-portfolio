@@ -6,7 +6,7 @@ import os
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, Header, Request
+from fastapi import APIRouter, Header, Query, Request
 from fastapi.responses import JSONResponse
 
 from src.safety_guardrails.inference import filter_text
@@ -17,8 +17,10 @@ pii_router: APIRouter = APIRouter()
 
 
 @pii_router.post("/filter")
-async def filter_pii(params: FilterRequest) -> FilterResponse:
-    response, _ = filter_text(params.input_string, params.model_selection)
+async def filter_pii(
+    params: FilterRequest, model_selection: Annotated[ModelEnum, Query()] = ModelEnum.XLM_R
+) -> FilterResponse:
+    response, _ = filter_text(params.input_string, model_selection)
     return response
 
 
