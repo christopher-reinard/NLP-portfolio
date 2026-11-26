@@ -1,6 +1,7 @@
+import re
 from functools import lru_cache
 
-from detoxify import Detoxify
+from transformers import pipeline
 
 from src.safety_guardrails.labels import KEPT_AS_ATTRIBUTES
 from src.safety_guardrails.masking import Mapping, mask
@@ -11,6 +12,10 @@ from src.safety_guardrails.spans import Detector, merge
 from src.safety_guardrails.transformer_detector import TransformerDetector
 
 TOXICITY_THRESHOLD = 0.5
+TOXICITY_MODELS = {
+    "textdetox/xlmr-large-toxicity-classifier-v2": "toxic",
+    "gravitee-io/distilbert-multilingual-toxicity-classifier": "toxic",
+}
 
 
 @lru_cache(maxsize=2)
@@ -21,12 +26,18 @@ def get_detector(model: ModelEnum) -> Detector:
 
 
 @lru_cache(maxsize=1)
-def get_toxicity_model() -> Detoxify:
-    return Detoxify("multilingual")
+def get_toxicity_models() -> list:
+    return [(pipeline("text-classification", model=name, top_k=None), label) for name, label in TOXICITY_MODELS.items()]
 
 
 def toxicity(text: str) -> float:
-    return float(get_toxicity_model().predict(text)["toxicity"])
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+", text) if s.strip()] or [text]
+    scores = [
+        next(x["score"] for x in result if x["label"] == label)
+        for classifier, label in get_toxicity_models()
+        for result in classifier(sentences, truncation=True)
+    ]
+    return float(max(scores))
 
 
 def filter_text(text: str, model: ModelEnum, mapping: Mapping | None = None) -> tuple[FilterResponse, Mapping]:
