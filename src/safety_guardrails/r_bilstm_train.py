@@ -11,10 +11,10 @@ from src.safety_guardrails.r_bilstm_model import LitBiLSTMCRF
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Train a BiLSTM-CRF with XLM-R input IDs")
-    parser.add_argument("--tokenizer", default="src/safety_guardrails/models/xlmr-pii")
-    parser.add_argument("--train", default="src/safety_guardrails/data/train.jsonl")
-    parser.add_argument("--dev", default="src/safety_guardrails/data/dev.jsonl")
-    parser.add_argument("--test", default="src/safety_guardrails/data/test.jsonl")
+    parser.add_argument("--tokenizer", default="FacebookAI/xlm-roberta-base")
+    parser.add_argument("--train", default="data/train.jsonl")
+    parser.add_argument("--dev", default="data/dev.jsonl")
+    parser.add_argument("--test", default="data/test.jsonl")
     parser.add_argument("--out", default="models/r-bilstm-pii")
     parser.add_argument("--epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=32)

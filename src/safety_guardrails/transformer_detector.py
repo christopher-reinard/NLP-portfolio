@@ -84,11 +84,3 @@ class TransformerDetector:
                     tags_by_offset.setdefault((start, end), BIO_TAGS[tag_id])
         tokens = [(start, end, tag) for (start, end), tag in sorted(tags_by_offset.items())]
         return spans_from_tags(text, tokens)
-
-    def filter(self, text: str) -> str: 
-        # Returns the input text with PII spans replaced by the class label in brackets, e.g. "My name is John" -> "My name is [PERSON]"
-        spans = self.detect(text)
-        filtered_text = text
-        for span in sorted(spans, key=lambda s: s.start, reverse=True):
-            filtered_text = filtered_text[:span.start] + f"[{span.label}]" + filtered_text[span.end:]
-        return filtered_text
