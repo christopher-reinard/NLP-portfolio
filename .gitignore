@@ -1,11 +1,2 @@
 .venv/
 __pycache__
-
-lightning_logs/
-ner_bilstm_crf.pt
-src/safety_guardrails/data/ner_dataset.csv
-src/safety_guardrails/data/ner.csv
-data/
-models/
-
-inference_models

@@ -3,7 +3,6 @@ Place to put your router endpoints, import your router from the o
 """
 
 from fastapi import FastAPI
-
 from src.lora.router import lora_router
 from src.safety_guardrails.router import pii_router
 
