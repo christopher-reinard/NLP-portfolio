@@ -1,3 +1,4 @@
+import hashlib
 import random
 import re
 
@@ -6,8 +7,8 @@ import pyarrow.parquet as pq
 from datasets import load_dataset
 from huggingface_hub import HfFileSystem
 
-from src.safety_guardrails.data import Example, write_jsonl
-from src.safety_guardrails.labels import NER_TO_LABEL, OPENPII_TO_LABEL
+from src.safety_guardrails.data import Example, read_jsonl, write_jsonl
+from src.safety_guardrails.labels import HONORIFICS, NER_TO_LABEL, OPENPII_TO_LABEL
 from src.safety_guardrails.spans import Span
 
 SEED = 42
@@ -18,6 +19,7 @@ OPENPII_PARQUET = "datasets/ai4privacy/pii-masking-openpii-1m@refs%2Fconvert%2Fp
 GERMEVAL = "GermanT5/germeval2014"
 CONLL = "lhoestq/conll2003"
 CONLL_TAGS = ("O", "B-PER", "I-PER", "B-ORG", "I-ORG", "B-LOC", "I-LOC", "B-MISC", "I-MISC")
+COMPANY_TERMS = "resources/pii_company_terms_5k_en_de.jsonl"
 
 
 def trim(text: str, span: Span) -> Span:
@@ -94,6 +96,28 @@ def load_ner(name: str, split: str, lang: str, source: str, tag_names: tuple[str
     return [from_bio(row["tokens"], [tag_names[t] for t in row["ner_tags"]], lang, source) for row in ds]
 
 
+def template_split(example: Example) -> str:
+    template = example.text
+    for span in sorted(example.spans, key=lambda s: -s.start):
+        template = template[: span.start] + f"<{span.label}>" + template[span.end :]
+    bucket = int(hashlib.md5(re.sub(r"\d", "0", template).encode()).hexdigest(), 16) % 10
+    return "dev" if bucket == 0 else "test" if bucket == 1 else "train"
+
+
+def load_company_terms() -> dict[str, list[Example]]:
+    splits: dict[str, list[Example]] = {"train": [], "dev": [], "test": []}
+    for ex in read_jsonl(COMPANY_TERMS):
+        spans = [
+            Span(s.start, s.end, "JOB_TITLE")
+            if s.label == "TITLE" and ex.text[s.start : s.end] not in HONORIFICS
+            else s
+            for s in ex.spans
+        ]
+        example = Example(ex.text, spans, ex.lang, "company_terms")
+        splits[template_split(example)].append(example)
+    return splits
+
+
 def main() -> None:
     rng = random.Random(SEED)
 
@@ -102,14 +126,18 @@ def main() -> None:
     rng.shuffle(openpii_eval)
     openpii_dev, openpii_test = openpii_eval[: len(openpii_eval) // 2], openpii_eval[len(openpii_eval) // 2 :]
 
+    company = load_company_terms()
     splits = {
-        "train": openpii_train
+        "train": company["train"]
+        + openpii_train
         + load_ner(GERMEVAL, "train", "de", "germeval14")
         + load_ner(CONLL, "train", "en", "conll2003", CONLL_TAGS),
-        "dev": openpii_dev
+        "dev": company["dev"]
+        + openpii_dev
         + load_ner(GERMEVAL, "validation", "de", "germeval14")
         + load_ner(CONLL, "validation", "en", "conll2003", CONLL_TAGS),
-        "test": openpii_test
+        "test": company["test"]
+        + openpii_test
         + load_ner(GERMEVAL, "test", "de", "germeval14")
         + load_ner(CONLL, "test", "en", "conll2003", CONLL_TAGS),
     }

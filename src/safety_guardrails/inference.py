@@ -22,6 +22,8 @@ TOXICITY_MODELS = {
 def get_detector(model: ModelEnum) -> Detector:
     if model == ModelEnum.BILSTM:
         return RBiLSTMDetector()
+    if model == ModelEnum.XLM_R_V2:
+        return TransformerDetector("models/xlmr-pii-v2")
     return TransformerDetector()
 
 

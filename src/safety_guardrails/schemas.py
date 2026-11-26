@@ -6,6 +6,7 @@ from pydantic import BaseModel
 class ModelEnum(str, Enum):
     BILSTM = "bilstm"
     XLM_R = "xlm-r"
+    XLM_R_V2 = "xlm-r-v2"
 
 
 class FilterRequest(BaseModel):

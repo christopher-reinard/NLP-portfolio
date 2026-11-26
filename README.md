@@ -48,8 +48,9 @@ This downloads the sources from Hugging Face and writes `data/train.jsonl`, `dat
 | ai4privacy OpenPII 1M (synthetic) | de, en | 40,000 | 4,000 | 4,000 |
 | GermEval 2014 | de | 24,000 | 2,200 | 5,100 |
 | CoNLL-2003 | en | 14,041 | 3,250 | 3,453 |
+| Company terms (synthetic, `resources/pii_company_terms_5k_en_de.jsonl`) | de, en | 4,035 | 449 | 516 |
 
-OpenPII dev and test come from its validation split, GermEval and CoNLL use their own splits. GermEval and CoNLL are pre-tokenized, so their text is the tokens joined by single spaces.
+OpenPII dev and test come from its validation split, GermEval and CoNLL use their own splits. The company-term texts are split by sentence template (80/10/10), so no template appears in two splits. GermEval and CoNLL are pre-tokenized, so their text is the tokens joined by single spaces.
 
 ### Data format
 
@@ -79,9 +80,10 @@ Defined in `src/safety_guardrails/labels.py`. Detectors find every label; maskin
 | `DATE` | DATE | | yes |
 | `AGE` | AGE | | no |
 | `GENDER` | GENDER, SEX | | no |
-| `TITLE` | TITLE | | no |
+| `TITLE` | TITLE | | no (honorifics such as Dr., Frau, Mr.) |
 | `IBAN` | regex only | | yes |
-| `COMPANY_TERM` | deny list only | | yes |
+| `COMPANY_TERM` | company-term data | | yes |
+| `JOB_TITLE` | company-term data (`TITLE` that is not an honorific) | | yes |
 
 ORG, MISC and OTH from GermEval and CoNLL become no label: OpenPII never marks organizations, so keeping them would contradict it. Adjacent OpenPII spans with the same label, such as a given name followed by a surname, are joined into one span.
 
@@ -102,11 +104,11 @@ class MyDetector:
 
     uv run python -m src.safety_guardrails.evaluate src.safety_guardrails.my_module:MyDetector --data data/test.jsonl
 
-It prints precision, recall and F1 per label (exact span match), micro F1 per source and language, and the false-positive rate: the share of texts without masked PII in which the detector flags something that would be masked.
+It prints precision, recall and F1 per label (exact span match), the overlap recall (share of gold spans touched by a prediction with the same label, useful for long `COMPANY_TERM` phrases), micro F1 per source and language, and the false-positive rate: the share of texts without masked PII in which the detector flags something that would be masked.
 
 ### Fine-tuned transformer
 
-`train_transformer.py` fine-tunes `FacebookAI/xlm-roberta-base` for token classification on `data/train.jsonl`, keeps the checkpoint with the lowest dev loss and saves it to `models/xlmr-pii` (not tracked by git). Character spans become BIO tags per subword token through the tokenizer's offset mapping; `TransformerDetector` maps the predictions back to character spans and strips punctuation at span edges.
+`train_transformer.py` fine-tunes `FacebookAI/xlm-roberta-base` for token classification on `data/train.jsonl`, keeps the checkpoint with the lowest dev loss and saves it to `models/xlmr-pii-v2` (not tracked by git). Character spans become BIO tags per subword token through the tokenizer's offset mapping; `TransformerDetector` maps the predictions back to character spans and strips punctuation at span edges.
 
     uv run python -m src.safety_guardrails.train_transformer
     uv run python -m src.safety_guardrails.evaluate src.safety_guardrails.transformer_detector:TransformerDetector --data data/dev.jsonl
@@ -117,8 +119,8 @@ It prints precision, recall and F1 per label (exact span match), micro F1 per so
 
     uv run fastapi dev
 
-`POST /safety_guardrails/filter?model_selection=xlm-r` (or `bilstm`, a dropdown in `/docs`) takes `{"input_string": "..."}` and returns the masked text, the masked entities with their placeholders, the detected attributes that stay visible (`AGE`, `GENDER`, `TITLE`), the toxicity score and the flags `pii` and `toxic` (score at least 0.5). Toxicity is the highest score over all sentences and two classifiers, `textdetox/xlmr-large-toxicity-classifier-v2` and `gravitee-io/distilbert-multilingual-toxicity-classifier`. IBANs (with checksum validation) and email addresses are found by regex, everything else by the selected model; on overlap the regex wins. The same value gets the same placeholder, e.g. `[PERSON_1]`.
+`POST /safety_guardrails/filter?model_selection=xlm-r` (or `xlm-r-v2`, `bilstm`; a dropdown in `/docs`) takes `{"input_string": "..."}` and returns the masked text, the masked entities with their placeholders, the detected attributes that stay visible (`AGE`, `GENDER`, `TITLE`), the toxicity score and the flags `pii` and `toxic` (score at least 0.5). Toxicity is the highest score over all sentences and two classifiers, `textdetox/xlmr-large-toxicity-classifier-v2` and `gravitee-io/distilbert-multilingual-toxicity-classifier`. IBANs (with checksum validation) and email addresses are found by regex, everything else by the selected model; on overlap the regex wins. The same value gets the same placeholder, e.g. `[PERSON_1]`.
 
 `POST /safety_guardrails/proxy/v1/chat/completions` is an OpenAI-compatible proxy. It masks every message, forwards the request to `{X-Upstream-Base-Url}/chat/completions` (default `https://api.openai.com/v1`, or `PROXY_UPSTREAM_BASE_URL`) with the caller's `Authorization` header, and puts the original values back into the answer. `X-Guardrail-Model` selects the detector. Streaming is turned off. The response headers `X-Guardrail-Masked` and `X-Guardrail-Toxicity` report how many values were masked and the highest toxicity score.
 
-Models are loaded from `models/xlmr-pii` and `models/r-bilstm-pii/version_0`.
+Models are loaded from `models/xlmr-pii`, `models/xlmr-pii-v2` (trained with the company terms) and `models/r-bilstm-pii/version_0`.

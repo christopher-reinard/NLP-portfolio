@@ -21,7 +21,7 @@ def f1(tp: int, fp: int, fn: int) -> tuple[float, float, float]:
 
 
 def evaluate(examples: list[Example], predictions: list[list[Span]]) -> None:
-    tp, fp, fn = Counter(), Counter(), Counter()
+    tp, fp, fn, touched = Counter(), Counter(), Counter(), Counter()
     groups: dict[str, Counter] = defaultdict(Counter)
     clean = flagged = 0
     for ex, pred in zip(examples, predictions):
@@ -36,14 +36,20 @@ def evaluate(examples: list[Example], predictions: list[list[Span]]) -> None:
         for span in gold - predicted:
             fn[span.label] += 1
             group["fn"] += 1
+        for span in gold:
+            touched[span.label] += any(
+                p.label == span.label and p.start < span.end and span.start < p.end for p in pred
+            )
         if not any(s.label in MASKED_BY_DEFAULT for s in gold):
             clean += 1
             flagged += any(s.label in MASKED_BY_DEFAULT for s in predicted)
 
-    print(f"{'label':<14}{'P':>8}{'R':>8}{'F1':>8}{'support':>10}")
+    print(f"{'label':<14}{'P':>8}{'R':>8}{'F1':>8}{'R overlap':>11}{'support':>10}")
     for label in sorted(tp.keys() | fp.keys() | fn.keys()):
         p, r, f = f1(tp[label], fp[label], fn[label])
-        print(f"{label:<14}{p:>8.3f}{r:>8.3f}{f:>8.3f}{tp[label] + fn[label]:>10}")
+        support = tp[label] + fn[label]
+        overlap = touched[label] / support if support else 0.0
+        print(f"{label:<14}{p:>8.3f}{r:>8.3f}{f:>8.3f}{overlap:>11.3f}{support:>10}")
     p, r, f = f1(sum(tp.values()), sum(fp.values()), sum(fn.values()))
     print(f"{'micro':<14}{p:>8.3f}{r:>8.3f}{f:>8.3f}{sum(tp.values()) + sum(fn.values()):>10}\n")
 

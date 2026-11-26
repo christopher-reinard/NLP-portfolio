@@ -12,7 +12,7 @@ from transformers import (
 )
 
 from src.safety_guardrails.data import Example, read_jsonl
-from src.safety_guardrails.transformer_detector import BIO_TAGS, DEFAULT_MODEL_DIR, MAX_LENGTH, tags_for_offsets
+from src.safety_guardrails.transformer_detector import BIO_TAGS, MAX_LENGTH, tags_for_offsets
 
 
 class ProgressLog(TrainerCallback):
@@ -46,7 +46,7 @@ def encode(examples: list[Example], tokenizer) -> Dataset:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-model", default="FacebookAI/xlm-roberta-base")
-    parser.add_argument("--out", default=DEFAULT_MODEL_DIR)
+    parser.add_argument("--out", default="models/xlmr-pii-v2")
     parser.add_argument("--epochs", type=float, default=3)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--limit", type=int, help="use only the first N train and dev examples, for smoke tests")
