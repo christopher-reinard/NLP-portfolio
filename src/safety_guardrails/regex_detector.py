@@ -3,6 +3,7 @@ import re
 from src.safety_guardrails.spans import Span
 
 IBAN_PATTERN = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b")
+EMAIL_PATTERN = re.compile(r"[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
 
 
 def valid_iban(candidate: str) -> bool:
@@ -15,8 +16,6 @@ def valid_iban(candidate: str) -> bool:
 
 class RegexDetector:
     def detect(self, text: str) -> list[Span]:
-        return [
-            Span(match.start(), match.end(), "IBAN")
-            for match in IBAN_PATTERN.finditer(text)
-            if valid_iban(match.group())
-        ]
+        ibans = [Span(m.start(), m.end(), "IBAN") for m in IBAN_PATTERN.finditer(text) if valid_iban(m.group())]
+        emails = [Span(m.start(), m.end(), "EMAIL") for m in EMAIL_PATTERN.finditer(text)]
+        return ibans + emails
