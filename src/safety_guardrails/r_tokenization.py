@@ -5,7 +5,7 @@ from transformers import AutoTokenizer, PreTrainedTokenizerBase
 from src.safety_guardrails.labels import LABELS
 from src.safety_guardrails.spans import Span
 
-TRAINED_LABELS = [label for label in LABELS if label not in {"IBAN", "COMPANY_TERM"}]
+TRAINED_LABELS = [label for label in LABELS]
 BIO_TAGS = ["O"] + [f"{prefix}-{label}" for label in TRAINED_LABELS for prefix in ("B", "I")]
 BIO_TAG_TO_ID = {tag: index for index, tag in enumerate(BIO_TAGS)}
 
