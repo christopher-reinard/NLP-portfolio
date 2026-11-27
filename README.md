@@ -196,9 +196,8 @@ Results on the 204 cases (95 with PII, 46 toxic), whole filter including the reg
 
 Toxicity does not depend on the PII model: 76.1% of the toxic texts are caught (35/46), and 19.0% of the others are flagged (30/158). Most false alarms come from the gravitee classifier (27 of 158 alone, TextDetox alone 8); whether to drop it has to be decided on GermEval 2018, not on this set. Many PII false positives are public or fictional names (Dietmar Hopp, Harry Potter, Gandalf), Swabian or Bavarian insults read as names, and the eponym `Morbus Crohn`; most misses are spelled-out or obfuscated numbers and addresses. The BiLSTM-CRF here is `bilstm-piiv3`, which never predicts `JOB_TITLE`.
 
-### Results so far (dev split)
+### Dev results
 
-The test split stays untouched until all models are final.
 
 | | XLM-R v1 | BiLSTM-CRF | XLM-R v2 (`xlm-r`) |
 |---|---:|---:|---:|
@@ -211,6 +210,40 @@ The test split stays untouched until all models are final.
 | False-positive rate | 2.2% | 5.4% | 2.1% |
 
 The BiLSTM-CRF was trained before the company terms were added, so it has no numbers on them yet.
+
+### Test results (XLM-R v2)
+
+The final model was evaluated once on `data/test.jsonl` (13,069 texts, 34,542 gold spans), model only, without the regex:
+
+    uv run python -m src.safety_guardrails.evaluate src.safety_guardrails.transformer_detector:TransformerDetector --data data/test.jsonl
+
+| Label | P | R | F1 | R overlap | Support |
+|---|---:|---:|---:|---:|---:|
+| `PERSON` | 0.967 | 0.966 | 0.967 | 0.981 | 7,791 |
+| `LOCATION` | 0.916 | 0.926 | 0.921 | 0.956 | 5,618 |
+| `STREET` | 0.969 | 0.978 | 0.974 | 0.992 | 1,719 |
+| `ZIPCODE` | 0.992 | 0.995 | 0.994 | 0.998 | 1,294 |
+| `EMAIL` | 1.000 | 1.000 | 1.000 | 1.000 | 2,259 |
+| `PHONE` | 0.939 | 0.940 | 0.939 | 0.995 | 1,654 |
+| `ID_NUMBER` | 0.995 | 0.998 | 0.997 | 0.999 | 3,907 |
+| `CREDIT_CARD` | 0.981 | 0.982 | 0.981 | 0.999 | 934 |
+| `IBAN` | 1.000 | 1.000 | 1.000 | 1.000 | 163 |
+| `DATE` | 0.998 | 0.999 | 0.998 | 1.000 | 3,767 |
+| `AGE` | 0.929 | 0.943 | 0.936 | 0.983 | 1,496 |
+| `GENDER` | 0.994 | 0.997 | 0.996 | 0.999 | 1,450 |
+| `TITLE` | 0.980 | 0.989 | 0.985 | 1.000 | 1,928 |
+| `COMPANY_TERM` | 0.914 | 0.912 | 0.913 | 0.998 | 442 |
+| `JOB_TITLE` | 1.000 | 1.000 | 1.000 | 1.000 | 120 |
+| **micro** | **0.967** | **0.971** | **0.969** | | 34,542 |
+
+| Source | Micro F1 |
+|---|---:|
+| OpenPII de / en | 0.984 / 0.986 |
+| GermEval 2014 | 0.894 |
+| CoNLL-2003 | 0.926 |
+| Company terms de / en | 0.975 / 0.962 |
+
+False-positive rate: 2.5% (121 of 4,755 texts without PII get something masked). The test numbers are within one point of dev (micro F1 0.969 against 0.975), so the model selection on dev loss did not overfit dev. The weakest sources are the real news texts of GermEval and CoNLL, whose `LOCATION` and `PERSON` spans are harder than the synthetic OpenPII ones; the adversarial set above shows how much lower recall is on deliberately hard inputs.
 
 ### Toxicity threshold
 
