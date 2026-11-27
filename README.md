@@ -210,3 +210,12 @@ The BiLSTM-CRF was trained before the company terms were added, so it has no num
 | Toxicity (two classifiers) | 215.4 | 940.5 | 2,781 |
 
 Toxicity is the slowest part, because the 560M-parameter TextDetox model scores every sentence. All models are free and run locally, so the only cost is the machine; the upstream LLM is billed to the caller's own key.
+
+### Known limitations of the proxy
+
+- **The user cannot see what the model saw.** Unmasking also replaces placeholders that the model merely repeated. Asked "Which bank has the BLZ 51210800?", the model receives `[ID_NUMBER_1]`, answers that it cannot confirm the bank for BLZ `[ID_NUMBER_1]`, and the user reads the real number, so it looks as if the model knew it and refused. Marking unmasked values in the answer would make this visible but changes the answer text.
+- **Public identifiers are masked too.** A German bank code (BLZ) identifies a bank, not a person, but the model labels it `ID_NUMBER`. `!!{51210800}` keeps it; a checked BLZ regex would be the proper fix.
+- **Overrides apply where the marker is.** The proxy keeps no state between requests. When the model repeats a kept value, the next request carries it without a marker in the history, so it is masked again from then on.
+- **Tool calls are not unmasked.** Placeholders in tool-call arguments stay placeholders, so a web search would look for `[LOCATION_1]`. This is why the compose file sets Open WebUI to legacy function calling.
+- **No real streaming.** The upstream is always called without streaming, because a placeholder can be split across stream chunks; the client waits for the complete answer.
+- **Clients send the whole history every turn.** Every message is masked and scored for toxicity again on each request, and helper requests from Open WebUI (title, follow-up suggestions) go through the proxy as well.
