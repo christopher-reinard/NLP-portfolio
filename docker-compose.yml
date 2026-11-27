@@ -3,6 +3,7 @@ services:
     build: .
     environment:
       PROXY_UPSTREAM_BASE_URL: ${PROXY_UPSTREAM_BASE_URL:-https://api.openai.com/v1}
+      GUARDRAIL_LOG_EXCHANGES: ${GUARDRAIL_LOG_EXCHANGES:-0}
     volumes:
       - ./models:/app/models:ro
       - huggingface:/root/.cache/huggingface

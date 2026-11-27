@@ -3,6 +3,7 @@ module to call the model and return response
 """
 
 import json
+import logging
 import os
 from typing import Annotated
 
@@ -15,6 +16,7 @@ from src.safety_guardrails.masking import Mapping, unmask
 from src.safety_guardrails.schemas import FilterRequest, FilterResponse, ModelEnum
 
 pii_router: APIRouter = APIRouter()
+logger = logging.getLogger("uvicorn.error")
 
 
 @pii_router.post("/filter")
@@ -97,9 +99,16 @@ async def proxy_chat_completions(
         )
 
     data = upstream_response.json()
+    log_exchanges = os.environ.get("GUARDRAIL_LOG_EXCHANGES") == "1"
+    if log_exchanges:
+        for placeholder, value in mapping.placeholders.items():
+            logger.info("masked %s -> %r", placeholder, value)
+        logger.info("sent upstream: %r", body["messages"][-1].get("content") if body.get("messages") else None)
     for choice in data.get("choices", []):
         message = choice.get("message") or {}
         if isinstance(message.get("content"), str):
+            if log_exchanges:
+                logger.info("upstream answered: %r", message["content"])
             message["content"] = unmask(message["content"], mapping)
     guardrail_headers = {"X-Guardrail-Masked": str(len(mapping.placeholders)), "X-Guardrail-Toxicity": f"{worst:.3f}"}
     if wants_stream and upstream_response.is_success:
