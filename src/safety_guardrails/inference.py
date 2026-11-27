@@ -63,6 +63,7 @@ def filter_text(text: str, model: ModelEnum, mapping: Mapping | None = None) -> 
     text, overrides = strip_overrides(text)
     if os.environ.get("ALLOW_USER_OVERRIDE", "1") != "1":
         overrides = []
+    # Regex first: merge keeps the earlier span on overlap, and checksummed IBANs beat the model.
     detected = merge(RegexDetector().detect(text), get_detector(model).detect(text))
     kept = [s for s in detected if s.label in MASKED_BY_DEFAULT and any(overlaps(s, o) for o in overrides)]
     spans = [s for s in detected if s not in kept]

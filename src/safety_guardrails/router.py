@@ -89,6 +89,7 @@ async def proxy_chat_completions(
         message["content"], score = mask_content(message.get("content"), mapping, x_guardrail_model)
         worst = max(worst, score)
     wants_stream = bool(body.get("stream"))
+    # A placeholder can be split across stream chunks and could not be unmasked, so the upstream never streams.
     body["stream"] = False
     body.pop("stream_options", None)
 

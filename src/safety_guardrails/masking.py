@@ -41,6 +41,7 @@ def mask(text: str, spans: list[Span], mapping: Mapping) -> tuple[str, list[Mask
 
 
 def unmask(text: str, mapping: Mapping) -> str:
+    # Longest first, otherwise [PERSON_1] would also replace the start of [PERSON_10].
     for placeholder, value in sorted(mapping.placeholders.items(), key=lambda item: -len(item[0])):
         text = text.replace(placeholder, value)
     return text
