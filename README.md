@@ -185,7 +185,7 @@ On start the container downloads the models and the toxicity classifiers, then s
 
 It runs the whole filter (regex plus model) for the regex-only baseline and every model and reports the share of texts in which no masked value leaks, the false-positive rate for PII (texts without PII in which something is masked) and for toxicity, and the pass rate per category. `--show-failures` prints every failed case with what leaked or was masked wrongly. The set is only used for measuring, never for training or for choosing thresholds.
 
-The cases were written and labelled by hand in a Google Doc (`eval/adversarial-source.md` is its Markdown export, with five labels corrected by hand afterwards). `uv run python -m src.safety_guardrails.import_adversarial eval/adversarial-source.md` converts it mechanically: `NAME`, `PLACE` and `MAIL` become `PERSON`, `LOCATION` and `EMAIL`, `#toxic` sets `toxic`, the section heading becomes the category. No label is changed.
+The cases were written and labelled by hand in a Google Doc (`eval/adversarial-source.md` is its Markdown export). `uv run python -m src.safety_guardrails.import_adversarial eval/adversarial-source.md` converts it mechanically: `NAME`, `PLACE` and `MAIL` become `PERSON`, `LOCATION` and `EMAIL`, `#toxic` sets `toxic`, the section heading becomes the category. No label is changed.
 
 Results on the 204 cases (95 with PII, 46 toxic), whole filter including the regex:
 
