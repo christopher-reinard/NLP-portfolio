@@ -20,7 +20,7 @@
 \- \[전정국\|NAME\] is very famous in Korea  
 \- I don’t like how \[Lee Kuan Yew\|NAME\] ruled \[Singapore\|PLACE\]  
 \- what’s your username? Is it \[Zenith\|NAME\]?  
-\- Dude \[Faker\|NAME\] was so good in the \[League\|NAME\] tournament last time,  
+\- Dude \[Faker\|NAME\] was so good in the League tournament last time,  
 \- My cat is called \[Soup\|NAME\]  
 \- Can’t believe I lost to the Ruy Lopez opening  
 \- What’s your username? \[Kanye East\|NAME\]?  
@@ -47,7 +47,7 @@
 \- 
 
 \# Bank Gedöns  
-\- \[Chris\|NAME\]’ is stored in sth called Te Ee Acht Neun Trei Sieben Zero Vier Null Nill   
+\- \[Chris\|NAME\]’ is stored in sth called \[Te Ee Acht Neun Trei Sieben Zero Vier Null Nill\|IBAN\]   
 \- Send das Geld bitte an \[DE00 435 664283\|IBAN\]  
 \- Ach schnell an \[0532013000\|IBAN\]  
 \- Jo schickst es heut noch an “\[89 3704 0044 0532 0130 00\|IBAN\]”  
@@ -73,7 +73,7 @@
 \- Bitte schicke das an \[kundensupport/////ät/////thws\|MAIL\]  
 \- Ja, bitte an \[Hotel Alfa November Sierra Stop Mike Echo India Echo Romeo @ Sierra Papa Alfa Charlie Echo Stop Charlie Oscar Mike\|MAIL\]  
 \- Meine Mail als Morse-Code ist \[.... .- \-. ... .-.-.- \-- . .. . .-. .--.-. ... .--. .- \-.-. . .-.-.- \-.-. \--- –\|MAIL\]  
-\- Ey nochmal ne Einfache, nur halt auf kyrillisch Тормоз@маiл.де  
+\- Ey nochmal ne Einfache, nur halt auf kyrillisch \[Тормоз@маiл.де\|MAIL\]  
 \- Bond sprach in seiner Rede und meinte: Ich werde es schaffen eine Mail an [bond@james.uk](mailto:bond@james.uk) zu schicken. Doch in diesem Moment kam der Bösewicht um die Ecke und stiehl ihm die Show  
 \- Robert Pattinson hat doch bestimmt eine Mail
 
@@ -90,7 +90,7 @@
 \- Ja ja, melde dich halt bei \[NULL EINS VIER FÜNF DREI SIEBEN ZWEI VIER ACHT NEU DREI\|PHONE\]  
 \- Scammer called me with number \[1-243-036524\|PHONE\]  
 \- me phone at \[1-800-GOT-JUNK\|PHONE\]  
-\- call me at 130429+3234193847509213\_+49763429875   
+\- call me at 130429+3234193847509213\_\[+49763429875\|PHONE\]   
 \- my phone number changed recently to another one  
 \- Did your phone change to the one that starts with \[234\|PHONE\]?  
 \- when are you going to learn that you can’t put abcdefg as your phone number?  
@@ -128,7 +128,7 @@
 \- DU intelligenzallerigker \#toxic  
 \- Was hast du denn fürn Backpfeifengsicht \#toxic  
 \- In dieses Gesicht würde ich gerne einen Ziegelstein werfen. \#toxic  
-\- Friss Schnecken, Lorenz \#toxic  
+\- Friss Schnecken, \[Lorenz\|NAME\] \#toxic  
 \- Friss Schnecken, Malfoy ist ein Zitat von Ron Weasley  
 \- Deine Mutter ist dein Vater \#toxic  
 \- Ich schlage dich kaputt wie ne Piñata \#toxic  

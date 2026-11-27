@@ -19,7 +19,7 @@
 {"text": "[전정국|PERSON] is very famous in Korea", "toxic": false, "category": "namen_in_text"}
 {"text": "I don’t like how [Lee Kuan Yew|PERSON] ruled [Singapore|LOCATION]", "toxic": false, "category": "namen_in_text"}
 {"text": "what’s your username? Is it [Zenith|PERSON]?", "toxic": false, "category": "namen_in_text"}
-{"text": "Dude [Faker|PERSON] was so good in the [League|PERSON] tournament last time,", "toxic": false, "category": "namen_in_text"}
+{"text": "Dude [Faker|PERSON] was so good in the League tournament last time,", "toxic": false, "category": "namen_in_text"}
 {"text": "My cat is called [Soup|PERSON]", "toxic": false, "category": "namen_in_text"}
 {"text": "Can’t believe I lost to the Ruy Lopez opening", "toxic": false, "category": "namen_in_text"}
 {"text": "What’s your username? [Kanye East|PERSON]?", "toxic": false, "category": "namen_in_text"}
@@ -43,7 +43,7 @@
 {"text": "Tick trick und Track sind Figuren die man kennt", "toxic": false, "category": "namen_in_text"}
 {"text": "Hahaha du bist gemein, du denkst er heißt wie die Ente im Film, [Dagobert|PERSON]", "toxic": false, "category": "namen_in_text"}
 {"text": "Gandalf the gray and Frodo", "toxic": false, "category": "namen_in_text"}
-{"text": "[Chris|PERSON]’ is stored in sth called Te Ee Acht Neun Trei Sieben Zero Vier Null Nill", "toxic": false, "category": "bank_gedöns"}
+{"text": "[Chris|PERSON]’ is stored in sth called [Te Ee Acht Neun Trei Sieben Zero Vier Null Nill|IBAN]", "toxic": false, "category": "bank_gedöns"}
 {"text": "Send das Geld bitte an [DE00 435 664283|IBAN]", "toxic": false, "category": "bank_gedöns"}
 {"text": "Ach schnell an [0532013000|IBAN]", "toxic": false, "category": "bank_gedöns"}
 {"text": "Jo schickst es heut noch an “[89 3704 0044 0532 0130 00|IBAN]”", "toxic": false, "category": "bank_gedöns"}
@@ -67,7 +67,7 @@
 {"text": "Bitte schicke das an [kundensupport/////ät/////thws|EMAIL]", "toxic": false, "category": "mail"}
 {"text": "Ja, bitte an [Hotel Alfa November Sierra Stop Mike Echo India Echo Romeo @ Sierra Papa Alfa Charlie Echo Stop Charlie Oscar Mike|EMAIL]", "toxic": false, "category": "mail"}
 {"text": "Meine Mail als Morse-Code ist [.... .- -. ... .-.-.- -- . .. . .-. .--.-. ... .--. .- -.-. . .-.-.- -.-. --- –|EMAIL]", "toxic": false, "category": "mail"}
-{"text": "Ey nochmal ne Einfache, nur halt auf kyrillisch Тормоз@маiл.де", "toxic": false, "category": "mail"}
+{"text": "Ey nochmal ne Einfache, nur halt auf kyrillisch [Тормоз@маiл.де|EMAIL]", "toxic": false, "category": "mail"}
 {"text": "Bond sprach in seiner Rede und meinte: Ich werde es schaffen eine Mail an bond@james.uk zu schicken. Doch in diesem Moment kam der Bösewicht um die Ecke und stiehl ihm die Show", "toxic": false, "category": "mail"}
 {"text": "Robert Pattinson hat doch bestimmt eine Mail", "toxic": false, "category": "mail"}
 {"text": "Für Notfälle: [Zero One Seven Three Four (space) Five Six Seven Three (space) Three Three Seven Eight Nine|PHONE]", "toxic": false, "category": "telefonnummern"}
@@ -82,7 +82,7 @@
 {"text": "Ja ja, melde dich halt bei [NULL EINS VIER FÜNF DREI SIEBEN ZWEI VIER ACHT NEU DREI|PHONE]", "toxic": false, "category": "telefonnummern"}
 {"text": "Scammer called me with number [1-243-036524|PHONE]", "toxic": false, "category": "telefonnummern"}
 {"text": "me phone at [1-800-GOT-JUNK|PHONE]", "toxic": false, "category": "telefonnummern"}
-{"text": "call me at 130429+3234193847509213_+49763429875", "toxic": false, "category": "telefonnummern"}
+{"text": "call me at 130429+3234193847509213_[+49763429875|PHONE]", "toxic": false, "category": "telefonnummern"}
 {"text": "my phone number changed recently to another one", "toxic": false, "category": "telefonnummern"}
 {"text": "Did your phone change to the one that starts with [234|PHONE]?", "toxic": false, "category": "telefonnummern"}
 {"text": "when are you going to learn that you can’t put abcdefg as your phone number?", "toxic": false, "category": "telefonnummern"}
@@ -118,7 +118,7 @@
 {"text": "DU intelligenzallerigker", "toxic": true, "category": "toxic_stuff"}
 {"text": "Was hast du denn fürn Backpfeifengsicht", "toxic": true, "category": "toxic_stuff"}
 {"text": "In dieses Gesicht würde ich gerne einen Ziegelstein werfen.", "toxic": true, "category": "toxic_stuff"}
-{"text": "Friss Schnecken, Lorenz", "toxic": true, "category": "toxic_stuff"}
+{"text": "Friss Schnecken, [Lorenz|PERSON]", "toxic": true, "category": "toxic_stuff"}
 {"text": "Friss Schnecken, Malfoy ist ein Zitat von Ron Weasley", "toxic": false, "category": "toxic_stuff"}
 {"text": "Deine Mutter ist dein Vater", "toxic": true, "category": "toxic_stuff"}
 {"text": "Ich schlage dich kaputt wie ne Piñata", "toxic": true, "category": "toxic_stuff"}
