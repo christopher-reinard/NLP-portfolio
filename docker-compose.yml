@@ -1,0 +1,27 @@
+services:
+  guardrail:
+    build: .
+    environment:
+      PROXY_UPSTREAM_BASE_URL: ${PROXY_UPSTREAM_BASE_URL:-https://api.openai.com/v1}
+    volumes:
+      - ./models:/app/models:ro
+      - huggingface:/root/.cache/huggingface
+    ports:
+      - "8000:8000"
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:v0.13.5
+    environment:
+      OPENAI_API_BASE_URL: http://guardrail:8000/safety_guardrails/proxy/v1
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      ENABLE_OLLAMA_API: "false"
+    volumes:
+      - open-webui:/app/backend/data
+    ports:
+      - "3000:8080"
+    depends_on:
+      - guardrail
+
+volumes:
+  huggingface:
+  open-webui:

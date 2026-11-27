@@ -1,0 +1,11 @@
+FROM python:3.14-slim
+COPY --from=ghcr.io/astral-sh/uv:0.12.5 /uv /bin/uv
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv export --frozen --no-dev --no-emit-project --no-hashes -o requirements.txt \
+    && grep -vE '^(nvidia-|triton)' requirements.txt > requirements-cpu.txt \
+    && uv pip install --system --no-cache --torch-backend cpu -r requirements-cpu.txt
+COPY main.py ./
+COPY src ./src
+EXPOSE 8000
+CMD ["fastapi", "run", "main.py", "--host", "0.0.0.0", "--port", "8000"]
