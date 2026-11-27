@@ -7,7 +7,7 @@ from src.safety_guardrails.spans import Span
 BIO_TAGS = ["O"] + [f"{prefix}-{label}" for label in LABELS for prefix in ("B", "I")]
 MAX_LENGTH = 512
 STRIDE = 128
-DEFAULT_MODEL_DIR = "models/xlmr-pii"
+DEFAULT_MODEL_DIR = "models/xlmr-pii-v2"
 EDGE_CHARS = " \t\n\r.,;:!?()[]\"'"
 
 
