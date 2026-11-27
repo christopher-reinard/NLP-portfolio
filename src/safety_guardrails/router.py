@@ -5,17 +5,28 @@ module to call the model and return response
 import json
 import logging
 import os
+import secrets
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, Header, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Security
 from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.security import APIKeyHeader
 
-from src.safety_guardrails.inference import filter_text
+from src.safety_guardrails.inference import ModelNotInstalled, filter_text
 from src.safety_guardrails.masking import Mapping, unmask
 from src.safety_guardrails.schemas import FilterRequest, FilterResponse, ModelEnum
 
-pii_router: APIRouter = APIRouter()
+guardrail_key = APIKeyHeader(name="X-Guardrail-Key", auto_error=False)
+
+
+def check_guardrail_key(key: Annotated[str | None, Security(guardrail_key)]) -> None:
+    expected = os.environ.get("GUARDRAIL_API_KEY")
+    if expected and not secrets.compare_digest(key or "", expected):
+        raise HTTPException(401, "missing or wrong X-Guardrail-Key")
+
+
+pii_router: APIRouter = APIRouter(dependencies=[Depends(check_guardrail_key)])
 logger = logging.getLogger("uvicorn.error")
 
 
@@ -23,7 +34,10 @@ logger = logging.getLogger("uvicorn.error")
 async def filter_pii(
     params: FilterRequest, model_selection: Annotated[ModelEnum, Query()] = ModelEnum.XLM_R
 ) -> FilterResponse:
-    response, _ = filter_text(params.input_string, model_selection)
+    try:
+        response, _ = filter_text(params.input_string, model_selection)
+    except ModelNotInstalled as error:
+        raise HTTPException(503, str(error))
     return response
 
 
@@ -41,7 +55,11 @@ def mask_content(content, mapping: Mapping, model: ModelEnum) -> tuple[object, f
 
 
 def upstream_url(header_value: str | None) -> str:
-    return (header_value or os.environ.get("PROXY_UPSTREAM_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
+    url = (header_value or os.environ.get("PROXY_UPSTREAM_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
+    allowed = [u.strip().rstrip("/") for u in os.environ.get("ALLOWED_UPSTREAMS", "").split(",") if u.strip()]
+    if allowed and url not in allowed:
+        raise HTTPException(403, f"upstream {url} is not in ALLOWED_UPSTREAMS")
+    return url
 
 
 def as_event_stream(data: dict):
@@ -82,12 +100,16 @@ async def proxy_chat_completions(
     x_upstream_base_url: Annotated[str | None, Header()] = None,
     x_guardrail_model: Annotated[ModelEnum, Header()] = ModelEnum.XLM_R,
 ):
+    upstream = upstream_url(x_upstream_base_url)
     body = await request.json()
     mapping = Mapping()
     worst = 0.0
-    for message in body.get("messages", []):
-        message["content"], score = mask_content(message.get("content"), mapping, x_guardrail_model)
-        worst = max(worst, score)
+    try:
+        for message in body.get("messages", []):
+            message["content"], score = mask_content(message.get("content"), mapping, x_guardrail_model)
+            worst = max(worst, score)
+    except ModelNotInstalled as error:
+        raise HTTPException(503, str(error))
     wants_stream = bool(body.get("stream"))
     # A placeholder can be split across stream chunks and could not be unmasked, so the upstream never streams.
     body["stream"] = False
@@ -95,9 +117,7 @@ async def proxy_chat_completions(
 
     headers = {"Authorization": authorization} if authorization else {}
     async with httpx.AsyncClient(timeout=120) as client:
-        upstream_response = await client.post(
-            f"{upstream_url(x_upstream_base_url)}/chat/completions", json=body, headers=headers
-        )
+        upstream_response = await client.post(f"{upstream}/chat/completions", json=body, headers=headers)
 
     data = upstream_response.json()
     log_exchanges = os.environ.get("GUARDRAIL_LOG_EXCHANGES") == "1"

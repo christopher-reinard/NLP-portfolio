@@ -1,3 +1,9 @@
+---
+title: PII Guardrail
+sdk: docker
+app_port: 8000
+---
+
 # NLP-portfolio
 Repository for NLP class Project
 
@@ -152,6 +158,19 @@ Your endpoint receives `Ich bin [PERSON_1] ...`; the answer you get back contain
     docker compose up --build
 
 Put your API key into `.env` first. This starts the guardrail on port 8000 and Open WebUI on port 3000, with Open WebUI talking to the upstream only through the proxy. Open WebUI is set to its legacy function calling, so it does not send native `tools` to the upstream: reasoning models such as GPT-6 Luna reject tools together with reasoning on `/v1/chat/completions`, and the proxy would not put the original values back into tool-call arguments. `PROXY_UPSTREAM_BASE_URL` selects another OpenAI-compatible upstream. The trained models are mounted from `./models`, so copy them there first; the toxicity models are downloaded on the first request and kept in a volume. The image installs the CPU build of PyTorch.
+
+### Hugging Face Space
+
+The same image runs as a Docker Space; the front matter at the top of this README configures it. In the Space settings, set:
+
+| Name | Kind | Value |
+|---|---|---|
+| `MODELS_REPO` | variable | model repo with the folders `xlmr-pii-v2` and optionally `xlmr-pii`, `r-bilstm-pii/version_0` |
+| `HF_TOKEN` | secret | read token for that repo, if it is private |
+| `GUARDRAIL_API_KEY` | secret | callers must send it as `X-Guardrail-Key` |
+| `ALLOWED_UPSTREAMS` | variable | comma-separated base URLs the proxy may forward to, e.g. `https://api.openai.com/v1` |
+
+On start the container downloads the models and the toxicity classifiers, then serves the API. Without `GUARDRAIL_API_KEY` and `ALLOWED_UPSTREAMS` anyone could use the Space as an open relay. A model that is not installed answers `503`.
 
 ### Adversarial set
 

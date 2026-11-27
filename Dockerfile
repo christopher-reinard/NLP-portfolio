@@ -8,5 +8,7 @@ RUN uv export --frozen --no-dev --no-emit-project --no-hashes -o requirements.tx
     && uv pip install --system --no-cache --torch-backend cpu -r requirements-cpu.txt
 COPY main.py ./
 COPY src ./src
+ENV HF_HOME=/app/.cache/huggingface
+RUN mkdir -p models .cache/huggingface && chmod -R 777 models .cache
 EXPOSE 8000
-CMD ["fastapi", "run", "main.py", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "python -m src.safety_guardrails.download_models && exec fastapi run main.py --host 0.0.0.0 --port 8000"]
