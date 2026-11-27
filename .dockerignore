@@ -1,0 +1,6 @@
+.venv
+.git
+data
+models
+lightning_logs
+**/__pycache__
