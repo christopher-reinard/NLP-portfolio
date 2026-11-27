@@ -1,21 +1,37 @@
+import logging
+import os
 import re
 from functools import lru_cache
 
 from transformers import pipeline
 
-from src.safety_guardrails.labels import KEPT_AS_ATTRIBUTES
+from src.safety_guardrails.labels import KEPT_AS_ATTRIBUTES, MASKED_BY_DEFAULT
 from src.safety_guardrails.masking import Mapping, mask
 from src.safety_guardrails.r_bilstm_detector import RBiLSTMDetector
 from src.safety_guardrails.regex_detector import RegexDetector
 from src.safety_guardrails.schemas import EntityOut, FilterResponse, ModelEnum
-from src.safety_guardrails.spans import Detector, merge
+from src.safety_guardrails.spans import Detector, Span, merge, overlaps
 from src.safety_guardrails.transformer_detector import TransformerDetector
 
+OVERRIDE_PATTERN = re.compile(r"!!\{([^{}]*)\}")
 TOXICITY_THRESHOLD = 0.5
 TOXICITY_MODELS = {
     "textdetox/xlmr-large-toxicity-classifier-v2": "toxic",
     "gravitee-io/distilbert-multilingual-toxicity-classifier": "toxic",
 }
+
+
+logger = logging.getLogger("uvicorn.error")
+
+
+def strip_overrides(marked: str) -> tuple[str, list[Span]]:
+    text, kept, last = "", [], 0
+    for match in OVERRIDE_PATTERN.finditer(marked):
+        text += marked[last : match.start()]
+        kept.append(Span(len(text), len(text) + len(match.group(1)), "OVERRIDE"))
+        text += match.group(1)
+        last = match.end()
+    return text + marked[last:], kept
 
 
 @lru_cache(maxsize=2)
@@ -44,14 +60,22 @@ def toxicity(text: str) -> float:
 
 def filter_text(text: str, model: ModelEnum, mapping: Mapping | None = None) -> tuple[FilterResponse, Mapping]:
     mapping = mapping or Mapping()
-    spans = merge(RegexDetector().detect(text), get_detector(model).detect(text))
+    text, overrides = strip_overrides(text)
+    if os.environ.get("ALLOW_USER_OVERRIDE", "1") != "1":
+        overrides = []
+    detected = merge(RegexDetector().detect(text), get_detector(model).detect(text))
+    kept = [s for s in detected if s.label in MASKED_BY_DEFAULT and any(overlaps(s, o) for o in overrides)]
+    spans = [s for s in detected if s not in kept]
+    for span in kept:
+        logger.info("override kept %s", span.label)
     masked_text, masked = mask(text, spans, mapping)
     score = toxicity(text)
     response = FilterResponse(
         masked_text=masked_text,
         entities=[EntityOut(start=m.start, end=m.end, label=m.label, placeholder=m.placeholder) for m in masked],
         attributes=[EntityOut(start=s.start, end=s.end, label=s.label) for s in spans if s.label in KEPT_AS_ATTRIBUTES],
+        kept=[EntityOut(start=s.start, end=s.end, label=s.label) for s in kept],
         toxicity=score,
-        flags={"pii": bool(masked), "toxic": score >= TOXICITY_THRESHOLD},
+        flags={"pii": bool(masked), "toxic": score >= TOXICITY_THRESHOLD, "override": bool(kept)},
     )
     return response, mapping
