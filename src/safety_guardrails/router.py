@@ -2,12 +2,13 @@
 module to call the model and return response
 """
 
+import json
 import os
 from typing import Annotated
 
 import httpx
 from fastapi import APIRouter, Header, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from src.safety_guardrails.inference import filter_text
 from src.safety_guardrails.masking import Mapping, unmask
@@ -37,35 +38,70 @@ def mask_content(content, mapping: Mapping, model: ModelEnum) -> tuple[object, f
     return content, worst
 
 
+def upstream_url(header_value: str | None) -> str:
+    return (header_value or os.environ.get("PROXY_UPSTREAM_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
+
+
+def as_event_stream(data: dict):
+    for choice in data.get("choices", []):
+        message = choice.get("message") or {}
+        chunk = {
+            "id": data.get("id"),
+            "object": "chat.completion.chunk",
+            "created": data.get("created"),
+            "model": data.get("model"),
+            "choices": [
+                {
+                    "index": choice.get("index", 0),
+                    "delta": {"role": "assistant", "content": message.get("content")},
+                    "finish_reason": choice.get("finish_reason"),
+                }
+            ],
+        }
+        yield f"data: {json.dumps(chunk)}\n\n"
+    yield "data: [DONE]\n\n"
+
+
+@pii_router.get("/proxy/v1/models")
+async def proxy_models(
+    authorization: Annotated[str | None, Header()] = None,
+    x_upstream_base_url: Annotated[str | None, Header()] = None,
+) -> JSONResponse:
+    headers = {"Authorization": authorization} if authorization else {}
+    async with httpx.AsyncClient(timeout=30) as client:
+        upstream_response = await client.get(f"{upstream_url(x_upstream_base_url)}/models", headers=headers)
+    return JSONResponse(upstream_response.json(), status_code=upstream_response.status_code)
+
+
 @pii_router.post("/proxy/v1/chat/completions")
 async def proxy_chat_completions(
     request: Request,
     authorization: Annotated[str | None, Header()] = None,
     x_upstream_base_url: Annotated[str | None, Header()] = None,
     x_guardrail_model: Annotated[ModelEnum, Header()] = ModelEnum.XLM_R,
-) -> JSONResponse:
+):
     body = await request.json()
     mapping = Mapping()
     worst = 0.0
     for message in body.get("messages", []):
         message["content"], score = mask_content(message.get("content"), mapping, x_guardrail_model)
         worst = max(worst, score)
+    wants_stream = bool(body.get("stream"))
     body["stream"] = False
+    body.pop("stream_options", None)
 
-    upstream = (x_upstream_base_url or os.environ.get("PROXY_UPSTREAM_BASE_URL", "https://api.openai.com/v1")).rstrip(
-        "/"
-    )
     headers = {"Authorization": authorization} if authorization else {}
     async with httpx.AsyncClient(timeout=120) as client:
-        upstream_response = await client.post(f"{upstream}/chat/completions", json=body, headers=headers)
+        upstream_response = await client.post(
+            f"{upstream_url(x_upstream_base_url)}/chat/completions", json=body, headers=headers
+        )
 
     data = upstream_response.json()
     for choice in data.get("choices", []):
         message = choice.get("message") or {}
         if isinstance(message.get("content"), str):
             message["content"] = unmask(message["content"], mapping)
-    return JSONResponse(
-        data,
-        status_code=upstream_response.status_code,
-        headers={"X-Guardrail-Masked": str(len(mapping.placeholders)), "X-Guardrail-Toxicity": f"{worst:.3f}"},
-    )
+    guardrail_headers = {"X-Guardrail-Masked": str(len(mapping.placeholders)), "X-Guardrail-Toxicity": f"{worst:.3f}"}
+    if wants_stream and upstream_response.is_success:
+        return StreamingResponse(as_event_stream(data), media_type="text/event-stream", headers=guardrail_headers)
+    return JSONResponse(data, status_code=upstream_response.status_code, headers=guardrail_headers)
