@@ -159,18 +159,44 @@ Your endpoint receives `Ich bin [PERSON_1] ...`; the answer you get back contain
 
 Put your API key into `.env` first. This starts the guardrail on port 8000 and Open WebUI on port 3000, with Open WebUI talking to the upstream only through the proxy. Open WebUI is set to its legacy function calling, so it does not send native `tools` to the upstream: reasoning models such as GPT-6 Luna reject tools together with reasoning on `/v1/chat/completions`, and the proxy would not put the original values back into tool-call arguments. `PROXY_UPSTREAM_BASE_URL` selects another OpenAI-compatible upstream. The trained models are mounted from `./models`, so copy them there first; the toxicity models are downloaded on the first request and kept in a volume. The image installs the CPU build of PyTorch.
 
-### Hugging Face Space
+### Running it for another team
 
-The same image runs as a Docker Space; the front matter at the top of this README configures it. In the Space settings, set:
+Hosting a Docker Space on Hugging Face needs a paid plan, so the guardrail is self-hosted. The trained model is in the Hugging Face model repo `ElDiabolo/nlp-pii-guardrail-models` (folder `xlmr-pii-v2`); ask us for read access, or use your own copy of `models/`. The container needs about 6 GB of RAM.
 
-| Name | Kind | Value |
-|---|---|---|
-| `MODELS_REPO` | variable | model repo with the folders `xlmr-pii-v2` and optionally `xlmr-pii`, `r-bilstm-pii/version_0` |
-| `HF_TOKEN` | secret | read token for that repo, if it is private |
-| `GUARDRAIL_API_KEY` | secret | callers must send it as `X-Guardrail-Key` |
-| `ALLOWED_UPSTREAMS` | variable | comma-separated base URLs the proxy may forward to, e.g. `https://api.openai.com/v1` |
+    git clone git@github.com:christopher-reinard/NLP-portfolio.git
+    cd NLP-portfolio
+    docker build -t pii-guardrail .
+    docker run --rm -p 8000:8000 \
+      -e MODELS_REPO=ElDiabolo/nlp-pii-guardrail-models \
+      -e HF_TOKEN=<read token with access to that repo> \
+      -e GUARDRAIL_API_KEY=<any secret you choose> \
+      -e ALLOWED_UPSTREAMS=https://api.openai.com/v1 \
+      pii-guardrail
 
-On start the container downloads the models and the toxicity classifiers, then serves the API. Without `GUARDRAIL_API_KEY` and `ALLOWED_UPSTREAMS` anyone could use the Space as an open relay. A model that is not installed answers `503`.
+On start the container downloads the model and the two toxicity classifiers (about 4 GB, a few minutes), then serves the API on port 8000. All four variables are optional:
+
+| Variable | Effect |
+|---|---|
+| `MODELS_REPO` | model repo to download into `models/`; leave it out when `./models` is mounted instead |
+| `HF_TOKEN` | read token for `MODELS_REPO`, if the repo is private |
+| `GUARDRAIL_API_KEY` | when set, every request must send it as `X-Guardrail-Key`; `/docs` has an "Authorize" button for it |
+| `ALLOWED_UPSTREAMS` | comma-separated base URLs the proxy may forward to; anything else answers `403` |
+
+A model that is not installed answers `503`. Check that it works:
+
+    curl -s -X POST localhost:8000/safety_guardrails/filter \
+      -H "X-Guardrail-Key: <your secret>" -H 'content-type: application/json' \
+      -d '{"input_string":"Ich bin Jonas Weber, IBAN DE89 3704 0044 0532 0130 00."}'
+
+The answer contains `Ich bin [PERSON_1], IBAN [IBAN_1].` Then point your OpenAI client at `http://localhost:8000/safety_guardrails/proxy/v1` as shown in [Putting the proxy in front of your endpoint](#putting-the-proxy-in-front-of-your-endpoint), with `X-Guardrail-Key` as an extra header.
+
+To make a running container reachable from outside for a demo, a free Cloudflare quick tunnel needs no account:
+
+    cloudflared tunnel --url http://localhost:8000
+
+It prints a public `https://….trycloudflare.com` address that works as long as the command and the container run. Always set `GUARDRAIL_API_KEY` and `ALLOWED_UPSTREAMS` before exposing the container; without them anyone could use it as an open relay.
+
+The same image also runs as a Docker Space on a paid Hugging Face plan; the front matter at the top of this README configures it, and the four variables go into the Space settings (the token and the key as secrets).
 
 ### Adversarial set
 
