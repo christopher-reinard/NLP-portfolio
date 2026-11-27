@@ -15,6 +15,7 @@ def tags_for_offsets(offsets: list[tuple[int, int]], spans: list[Span]) -> list[
     tag_ids = []
     started: set[Span] = set()
     for start, end in offsets:
+        # Special tokens such as <s> have an empty offset; -100 makes the loss ignore them.
         if start == end:
             tag_ids.append(-100)
             continue
@@ -81,6 +82,7 @@ class TransformerDetector:
         for window_offsets, window_predictions in zip(offsets, predictions):
             for (start, end), tag_id in zip(window_offsets, window_predictions):
                 if start != end:
+                    # Windows overlap by STRIDE tokens; a token seen twice keeps the tag from the first window.
                     tags_by_offset.setdefault((start, end), self.tags[tag_id])
         tokens = [(start, end, tag) for (start, end), tag in sorted(tags_by_offset.items())]
         return spans_from_tags(text, tokens)
