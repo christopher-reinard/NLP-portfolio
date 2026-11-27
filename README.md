@@ -150,9 +150,10 @@ Your endpoint receives `Ich bin [PERSON_1] ...`; the answer you get back contain
 
 ### Docker Compose
 
-    OPENAI_API_KEY=sk-... docker compose up --build
+    cp .env.example .env
+    docker compose up --build
 
-This starts the guardrail on port 8000 and Open WebUI on port 3000, with Open WebUI talking to the upstream only through the proxy. `PROXY_UPSTREAM_BASE_URL` selects another OpenAI-compatible upstream. The trained models are mounted from `./models`, so copy them there first; the toxicity models are downloaded on the first request and kept in a volume. The image installs the CPU build of PyTorch.
+Put your API key into `.env` first. This starts the guardrail on port 8000 and Open WebUI on port 3000, with Open WebUI talking to the upstream only through the proxy. `PROXY_UPSTREAM_BASE_URL` selects another OpenAI-compatible upstream. The trained models are mounted from `./models`, so copy them there first; the toxicity models are downloaded on the first request and kept in a volume. The image installs the CPU build of PyTorch.
 
 ### Adversarial set
 
