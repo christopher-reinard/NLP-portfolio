@@ -7,7 +7,7 @@ services:
       ALLOW_USER_OVERRIDE: ${ALLOW_USER_OVERRIDE:-1}
     volumes:
       - ./models:/app/models:ro
-      - huggingface:/root/.cache/huggingface
+      - huggingface:/app/.cache/huggingface
     ports:
       - "8000:8000"
 

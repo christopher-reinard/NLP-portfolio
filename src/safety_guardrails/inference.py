@@ -7,12 +7,19 @@ from transformers import pipeline
 
 from src.safety_guardrails.labels import KEPT_AS_ATTRIBUTES, MASKED_BY_DEFAULT
 from src.safety_guardrails.masking import Mapping, mask
+from src.safety_guardrails.r_bilstm_detector import DEFAULT_MODEL_DIR as BILSTM_MODEL_DIR
 from src.safety_guardrails.r_bilstm_detector import RBiLSTMDetector
 from src.safety_guardrails.regex_detector import RegexDetector
 from src.safety_guardrails.schemas import EntityOut, FilterResponse, ModelEnum
 from src.safety_guardrails.spans import Detector, Span, merge, overlaps
+from src.safety_guardrails.transformer_detector import DEFAULT_MODEL_DIR as TRANSFORMER_MODEL_DIR
 from src.safety_guardrails.transformer_detector import TransformerDetector
 
+MODEL_DIRS = {
+    ModelEnum.XLM_R: TRANSFORMER_MODEL_DIR,
+    ModelEnum.XLM_R_V1: "models/xlmr-pii",
+    ModelEnum.BILSTM: BILSTM_MODEL_DIR,
+}
 OVERRIDE_PATTERN = re.compile(r"!!\{([^{}]*)\}")
 TOXICITY_THRESHOLD = 0.5
 TOXICITY_MODELS = {
@@ -34,13 +41,18 @@ def strip_overrides(marked: str) -> tuple[str, list[Span]]:
     return text + marked[last:], kept
 
 
+class ModelNotInstalled(Exception):
+    pass
+
+
 @lru_cache(maxsize=2)
 def get_detector(model: ModelEnum) -> Detector:
+    model_dir = MODEL_DIRS[model]
+    if not os.path.isdir(model_dir):
+        raise ModelNotInstalled(f"model {model.value} is not installed, {model_dir} is missing")
     if model == ModelEnum.BILSTM:
-        return RBiLSTMDetector()
-    if model == ModelEnum.XLM_R_V1:
-        return TransformerDetector("models/xlmr-pii")
-    return TransformerDetector()
+        return RBiLSTMDetector(model_dir)
+    return TransformerDetector(model_dir)
 
 
 @lru_cache(maxsize=1)
