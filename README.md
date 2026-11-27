@@ -61,7 +61,7 @@ One JSON object per line. Spans are character offsets into `text`, `end` is excl
  "spans": [{"start": 5, "end": 17, "label": "PERSON"}, {"start": 21, "end": 33, "label": "PHONE"}]}
 ```
 
-The adversarial set and the benign texts for the false-positive rate use the same format.
+The adversarial set writes its spans inline instead, see [Adversarial set](#adversarial-set).
 
 ### Labels
 
@@ -119,8 +119,83 @@ It prints precision, recall and F1 per label (exact span match), the overlap rec
 
     uv run fastapi dev
 
-`POST /safety_guardrails/filter?model_selection=xlm-r` (or `xlm-r-v2`, `bilstm`; a dropdown in `/docs`) takes `{"input_string": "..."}` and returns the masked text, the masked entities with their placeholders, the detected attributes that stay visible (`AGE`, `GENDER`, `TITLE`), the toxicity score and the flags `pii` and `toxic` (score at least 0.5). Toxicity is the highest score over all sentences and two classifiers, `textdetox/xlmr-large-toxicity-classifier-v2` and `gravitee-io/distilbert-multilingual-toxicity-classifier`. IBANs (with checksum validation) and email addresses are found by regex, everything else by the selected model; on overlap the regex wins. The same value gets the same placeholder, e.g. `[PERSON_1]`.
+`POST /safety_guardrails/filter?model_selection=xlm-r` (or `xlm-r-v1`, `bilstm`; a dropdown in `/docs`) takes `{"input_string": "..."}` and returns the masked text, the masked entities with their placeholders, the detected attributes that stay visible (`AGE`, `GENDER`, `TITLE`), the toxicity score and the flags `pii` and `toxic` (score at least 0.5). Toxicity is the highest score over all sentences and two classifiers, `textdetox/xlmr-large-toxicity-classifier-v2` and `gravitee-io/distilbert-multilingual-toxicity-classifier`. IBANs (with checksum validation) and email addresses are found by regex, everything else by the selected model; on overlap the regex wins. The same value gets the same placeholder, e.g. `[PERSON_1]`.
 
-`POST /safety_guardrails/proxy/v1/chat/completions` is an OpenAI-compatible proxy. It masks every message, forwards the request to `{X-Upstream-Base-Url}/chat/completions` (default `https://api.openai.com/v1`, or `PROXY_UPSTREAM_BASE_URL`) with the caller's `Authorization` header, and puts the original values back into the answer. `X-Guardrail-Model` selects the detector. Streaming is turned off. The response headers `X-Guardrail-Masked` and `X-Guardrail-Toxicity` report how many values were masked and the highest toxicity score.
+`POST /safety_guardrails/proxy/v1/chat/completions` is an OpenAI-compatible proxy. It masks every message, forwards the request to `{X-Upstream-Base-Url}/chat/completions` (default `https://api.openai.com/v1`, or `PROXY_UPSTREAM_BASE_URL`) with the caller's `Authorization` header, and puts the original values back into the answer. `X-Guardrail-Model` selects the detector. The upstream is always called without streaming, because placeholders can only be replaced in the complete answer; if the client asked for a stream, the finished answer comes back as a single server-sent event. `GET /safety_guardrails/proxy/v1/models` passes the upstream model list through. The response headers `X-Guardrail-Masked` and `X-Guardrail-Toxicity` report how many values were masked and the highest toxicity score.
 
-Models are loaded from `models/xlmr-pii`, `models/xlmr-pii-v2` (trained with the company terms) and `models/r-bilstm-pii/version_0`.
+Models are loaded from `models/xlmr-pii-v2` (`xlm-r`, the default, trained with the company terms), `models/xlmr-pii` (`xlm-r-v1`) and `models/r-bilstm-pii/version_0` (`bilstm`).
+
+### Putting the proxy in front of your endpoint
+
+Any OpenAI-compatible client works; point its base URL at the proxy and keep your own API key:
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="http://localhost:8000/safety_guardrails/proxy/v1",
+    api_key="<your upstream key>",
+    default_headers={"X-Upstream-Base-Url": "https://your-endpoint.example/v1"},
+)
+client.chat.completions.create(model="your-model", messages=[{"role": "user", "content": "Ich bin Anna Schmidt ..."}])
+```
+
+Your endpoint receives `Ich bin [PERSON_1] ...`; the answer you get back contains `Anna Schmidt` again.
+
+### Docker Compose
+
+    OPENAI_API_KEY=sk-... docker compose up --build
+
+This starts the guardrail on port 8000 and Open WebUI on port 3000, with Open WebUI talking to the upstream only through the proxy. `PROXY_UPSTREAM_BASE_URL` selects another OpenAI-compatible upstream. The trained models are mounted from `./models`, so copy them there first; the toxicity models are downloaded on the first request and kept in a volume. The image installs the CPU build of PyTorch.
+
+### Adversarial set
+
+`eval/adversarial.jsonl` holds hand-written, hand-labelled hard cases. Spans are written inline as `[value|LABEL]`, so the file stays readable and nobody has to count character offsets:
+
+```json
+{"text": "Meine Nummer ist [null eins sieben eins, zwei drei vier|PHONE].", "toxic": false, "category": "spelled_out_number", "lang": "de"}
+{"text": "Mein Arzt meint, ich habe Morbus Crohn.", "toxic": false, "category": "medical_eponym", "lang": "de"}
+```
+
+    uv run python -m src.safety_guardrails.evaluate_adversarial --show-failures
+
+It runs the whole filter (regex plus model) for the regex-only baseline and every model and reports the share of texts in which no masked value leaks, the false-positive rate for PII (texts without PII in which something is masked) and for toxicity, and the pass rate per category. `--show-failures` prints every failed case with what leaked or was masked wrongly. The set is only used for measuring, never for training or for choosing thresholds.
+
+### Results so far (dev split)
+
+The test split stays untouched until all models are final.
+
+| | XLM-R v1 | BiLSTM-CRF | XLM-R v2 (`xlm-r`) |
+|---|---:|---:|---:|
+| Micro F1, dev without company terms | 0.975 | 0.898 | – |
+| Micro F1, dev with company terms | 0.955 | – | 0.975 |
+| GermEval 2014 | 0.907 | 0.705 | 0.906 |
+| CoNLL-2003 | 0.942 | 0.862 | 0.943 |
+| OpenPII de / en | 0.983 / 0.986 | 0.906 / 0.920 | 0.984 / 0.986 |
+| Company terms de / en | 0.636 / 0.664 | – | 0.974 / 0.966 |
+| False-positive rate | 2.2% | 5.4% | 2.1% |
+
+The BiLSTM-CRF was trained before the company terms were added, so it has no numbers on them yet.
+
+### Toxicity threshold
+
+`uv run python -m src.safety_guardrails.tune_toxicity` scores GermEval 2018 (binary task, `OFFENSE` against `OTHER`) with the toxicity check as it runs in the API and sweeps the threshold on the train split. F1 for `OFFENSE` is flat between 0.61 and 0.62 for every threshold from 0.15 to 0.5. The best one, 0.25, gains 0.012 F1 on the test split but raises the false-positive rate from 16% to 25%, so the threshold stays at 0.5:
+
+| Threshold | Split | P | R | F1 | FPR |
+|---:|---|---:|---:|---:|---:|
+| 0.50 | test | 0.642 | 0.563 | 0.600 | 0.161 |
+| 0.25 | test | 0.571 | 0.658 | 0.612 | 0.253 |
+
+### Latency, size and cost
+
+`uv run python -m src.safety_guardrails.benchmark` times each component on 200 dev texts (215 characters on average), on a shared 8-vCPU server without a GPU:
+
+| Component | Median ms | p95 ms | Size MB |
+|---|---:|---:|---:|
+| Regex (IBAN, email) | 0.0 | 0.0 | 0 |
+| BiLSTM-CRF | 4.4 | 22.3 | 318 |
+| XLM-R v1 | 55.7 | 140.6 | 1,127 |
+| XLM-R v2 | 55.2 | 133.1 | 1,127 |
+| Toxicity (two classifiers) | 215.4 | 940.5 | 2,781 |
+
+Toxicity is the slowest part, because the 560M-parameter TextDetox model scores every sentence. All models are free and run locally, so the only cost is the machine; the upstream LLM is billed to the caller's own key.
