@@ -4,6 +4,7 @@ services:
     environment:
       PROXY_UPSTREAM_BASE_URL: ${PROXY_UPSTREAM_BASE_URL:-https://api.openai.com/v1}
       GUARDRAIL_LOG_EXCHANGES: ${GUARDRAIL_LOG_EXCHANGES:-0}
+      ALLOW_USER_OVERRIDE: ${ALLOW_USER_OVERRIDE:-1}
     volumes:
       - ./models:/app/models:ro
       - huggingface:/root/.cache/huggingface

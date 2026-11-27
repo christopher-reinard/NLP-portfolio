@@ -24,5 +24,6 @@ class FilterResponse(BaseModel):
     masked_text: str
     entities: list[EntityOut]
     attributes: list[EntityOut]
+    kept: list[EntityOut]
     toxicity: float
     flags: dict[str, bool]
