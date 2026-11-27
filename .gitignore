@@ -8,4 +8,4 @@ src/safety_guardrails/data/ner.csv
 data/
 models/
 
-inference_models
+inference_models.env
