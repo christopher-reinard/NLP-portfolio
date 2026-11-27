@@ -10,7 +10,7 @@ from src.safety_guardrails.regex_detector import RegexDetector
 from src.safety_guardrails.schemas import ModelEnum
 from src.safety_guardrails.spans import Span, merge
 
-MARKUP = re.compile(r"\[([^\[\]|]+)\|(" + "|".join(LABELS) + r")\]")
+MARKUP = re.compile(r"\[((?:[^\[\]]|\[[^\[\]]*\])+?)\|(" + "|".join(LABELS) + r")\]")
 
 
 @dataclass
@@ -39,7 +39,7 @@ def read_cases(path: str) -> list[Case]:
             if line.strip():
                 row = json.loads(line)
                 text, spans = parse_markup(row["text"])
-                cases.append(Case(text, spans, row["toxic"], row["category"], row["lang"]))
+                cases.append(Case(text, spans, row["toxic"], row["category"], row.get("lang", "")))
     return cases
 
 
