@@ -9,7 +9,11 @@ from src.safety_guardrails.core.labels import LABELS, MASKED_BY_DEFAULT
 from src.safety_guardrails.core.paths import EVALUATION_DATA_DIR
 from src.safety_guardrails.core.spans import Span, merge
 from src.safety_guardrails.detectors.regex import RegexDetector
-from src.safety_guardrails.services.inference import TOXICITY_THRESHOLD, get_detector, toxicity
+from src.safety_guardrails.services.inference import (
+    TOXICITY_THRESHOLD,
+    get_detector,
+    toxicity,
+)
 
 MARKUP = re.compile(r"\[((?:[^\[\]]|\[[^\[\]]*\])+?)\|(" + "|".join(LABELS) + r")\]")
 

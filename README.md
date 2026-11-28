@@ -276,33 +276,35 @@ False-positive rate: 2.5% (121 of 4,755 texts without PII get something masked).
 
 | Label | P | R | F1 | R overlap | Support |
 |---|---:|---:|---:|---:|---:|
-| `AGE` | 0.770 | 0.791 | 0.780 | 0.969 | 1,496 |
-| `COMPANY_TERM` | 0.942 | 0.948 | 0.945 | 1.000 | 442 |
-| `CREDIT_CARD` | 0.840 | 0.848 | 0.844 | 0.989 | 934 |
-| `DATE` | 0.931 | 0.939 | 0.935 | 1.000 | 3,767 |
-| `EMAIL` | 0.990 | 0.990 | 0.990 | 1.000 | 2,259 |
-| `GENDER` | 0.994 | 0.995 | 0.994 | 0.995 | 1,450 |
-| `IBAN` | 0.945 | 0.957 | 0.951 | 1.000 | 163 |
-| `ID_NUMBER` | 0.862 | 0.860 | 0.861 | 0.989 | 3,907 |
-| `JOB_TITLE` | 0.000 | 0.000 | 0.000 | 0.000 | 120 |
-| `LOCATION` | 0.863 | 0.815 | 0.839 | 0.839 | 5,618 |
-| `PERSON` | 0.882 | 0.872 | 0.877 | 0.907 | 7,791 |
-| `PHONE` | 0.889 | 0.901 | 0.895 | 0.992 | 1,654 |
-| `STREET` | 0.905 | 0.900 | 0.903 | 0.966 | 1,719 |
-| `TITLE` | 0.925 | 0.993 | 0.957 | 0.994 | 1,928 |
-| `ZIPCODE` | 0.869 | 0.873 | 0.871 | 0.972 | 1,294 |
-| **micro** | **0.893** | **0.885** | **0.889** | | **34,542** |
+|`AGE`              |0.776|   0.780|   0.778|      0.953|      1496
+|`COMPANY_TERM`     |0.939|   0.937|   0.938|      0.993|       442
+|`CREDIT_CARD`      |0.853|   0.842|   0.847   |   0.983|       934
+|`DATE`             |0.930|   0.938|   0.934  |    0.999|      3767
+|`EMAIL`            |0.986|   0.986|   0.986 |     0.999|      2259
+|`GENDER`           |0.993|   0.996|   0.994|      0.996|      1450
+|`IBAN`             |0.957|   0.951|   0.954|      0.994|       163
+|`ID_NUMBER`        |0.859|   0.866|   0.863|      0.996|      3907
+|`JOB_TITLE`        |0.992|   1.000|   0.996|      1.000|       120
+|`LOCATION`         |0.853|   0.809|   0.830|      0.837|      5618
+|`PERSON`           |0.881|   0.870|   0.876|      0.907|      7791
+|`PHONE`            |0.894|   0.900|   0.897|      0.991|      1654
+|`STREET`           |0.905|   0.908|   0.906|      0.965|      1719
+|`TITLE`            |0.976|   0.989|   0.982|      0.992|      1928
+|`ZIPCODE`          |0.870|   0.878|   0.874|      0.974|      1294
+|`micro`            |0.894|   0.887|   0.891|  |   34542|
 
 | Source | Micro F1 |
 |---|---:|
-| Company terms de | 0.910 |
-| Company terms en | 0.905 |
-| CoNLL-2003 en | 0.804 |
-| GermEval 2014 de | 0.715 |
-| OpenPII de | 0.909 |
+| Company terms de | 0.957 |
+| Company terms en | 0.939 |
+| CoNLL-2003 en | 0.797 |
+| GermEval 2014 de | 0.714 |
+| OpenPII de | 0.909|
 | OpenPII en | 0.929 |
 
-False-positive rate: 8.3% (397 of 4,755 texts without PII flagged).
+false-positive rate: 8.6% (409 of 4755 texts without PII flagged). 
+
+Model performs worse, presumably because of lack of training data. We notice that as we keep adding labels into the training data, the performance of the model doesn't improve much at all.
 
 ### Toxicity threshold
 

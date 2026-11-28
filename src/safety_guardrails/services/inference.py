@@ -9,10 +9,14 @@ from src.safety_guardrails.api.schemas import EntityOut, FilterResponse, ModelEn
 from src.safety_guardrails.core.labels import KEPT_AS_ATTRIBUTES, MASKED_BY_DEFAULT
 from src.safety_guardrails.core.masking import Mapping, mask
 from src.safety_guardrails.core.spans import Detector, Span, merge, overlaps
-from src.safety_guardrails.detectors.bilstm.detector import DEFAULT_MODEL_DIR as BILSTM_MODEL_DIR
+from src.safety_guardrails.detectors.bilstm.detector import (
+    DEFAULT_MODEL_DIR as BILSTM_MODEL_DIR,
+)
 from src.safety_guardrails.detectors.bilstm.detector import RBiLSTMDetector
 from src.safety_guardrails.detectors.regex import RegexDetector
-from src.safety_guardrails.detectors.transformer import DEFAULT_MODEL_DIR as TRANSFORMER_MODEL_DIR
+from src.safety_guardrails.detectors.transformer import (
+    DEFAULT_MODEL_DIR as TRANSFORMER_MODEL_DIR,
+)
 from src.safety_guardrails.detectors.transformer import TransformerDetector
 
 MODEL_DIRS = {

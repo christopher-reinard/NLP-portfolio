@@ -13,7 +13,11 @@ from transformers import (
 
 from src.safety_guardrails.core.data import Example, read_jsonl
 from src.safety_guardrails.core.paths import SPLITS_DIR
-from src.safety_guardrails.detectors.transformer import BIO_TAGS, MAX_LENGTH, tags_for_offsets
+from src.safety_guardrails.detectors.transformer import (
+    BIO_TAGS,
+    MAX_LENGTH,
+    tags_for_offsets,
+)
 
 
 class ProgressLog(TrainerCallback):

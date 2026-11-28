@@ -7,7 +7,11 @@ from src.safety_guardrails.api.schemas import ModelEnum
 from src.safety_guardrails.core.data import read_jsonl
 from src.safety_guardrails.core.paths import SPLITS_DIR
 from src.safety_guardrails.detectors.regex import RegexDetector
-from src.safety_guardrails.services.inference import get_detector, get_toxicity_models, toxicity
+from src.safety_guardrails.services.inference import (
+    get_detector,
+    get_toxicity_models,
+    toxicity,
+)
 
 MODEL_DIRS = {
     "regex": None,
