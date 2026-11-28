@@ -1,7 +1,6 @@
 import hashlib
 import random
 import re
-from pathlib import Path
 
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
@@ -120,20 +119,6 @@ def load_company_terms() -> dict[str, list[Example]]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--company-terms-only",
-        action="store_true",
-        help="write only the company-terms dataset without downloading other datasets",
-    )
-    parser.add_argument("--company-terms-output", type=Path, default=COMPANY_TERMS_OUTPUT)
-    args = parser.parse_args()
-
-    company_terms = add_company_terms()
-    if args.company_terms_only:
-        write_company_terms(company_terms, args.company_terms_output)
-        return
-
     rng = random.Random(SEED)
 
     openpii_train = sample_per_lang(load_openpii("train"), OPENPII_TRAIN_PER_LANG, rng)
@@ -160,7 +145,6 @@ def main() -> None:
         rng.shuffle(examples)
         write_jsonl(f"data/{name}.jsonl", examples)
         print(f"{name}: {len(examples)} examples")
-    write_company_terms(company_terms, args.company_terms_output)
 
 
 if __name__ == "__main__":
