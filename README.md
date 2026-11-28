@@ -49,12 +49,6 @@ Used for playground.ipynb: https://www.kaggle.com/datasets/abhinavwalia95/entity
 
 This downloads the sources from Hugging Face and writes `data/train.jsonl`, `data/dev.jsonl` and `data/test.jsonl` (not tracked by git). It uses seed 42, so the splits are identical on every machine.
 
-To create a separate 80/10/10 train/dev/test split from `pii_company_terms_5k_en_de.jsonl` without downloading the other sources:
-
-    uv run python -m src.safety_guardrails.prepare_data --company-terms-only
-
-The files are written to `src/safety_guardrails/data/company_terms/{train,dev,test}.jsonl`. The regular preparation command also writes this separate dataset in addition to the combined splits. Pass these paths as `--train`, `--dev` and `--test` to `src.safety_guardrails.r_bilstm_train` to train on the company-terms dataset alone.
-
 | Source | Language | Train | Dev | Test |
 |---|---|---:|---:|---:|
 | ai4privacy OpenPII 1M (synthetic) | de, en | 40,000 | 4,000 | 4,000 |
