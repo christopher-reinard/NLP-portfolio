@@ -165,18 +165,44 @@ Your endpoint receives `Ich bin [PERSON_1] ...`; the answer you get back contain
 
 Put your API key into `.env` first. This starts the guardrail on port 8000 and Open WebUI on port 3000, with Open WebUI talking to the upstream only through the proxy. Open WebUI is set to its legacy function calling, so it does not send native `tools` to the upstream: reasoning models such as GPT-6 Luna reject tools together with reasoning on `/v1/chat/completions`, and the proxy would not put the original values back into tool-call arguments. `PROXY_UPSTREAM_BASE_URL` selects another OpenAI-compatible upstream. The trained models are mounted from `./models`, so copy them there first; the toxicity models are downloaded on the first request and kept in a volume. The image installs the CPU build of PyTorch.
 
-### Hugging Face Space
+### Running it for another team
 
-The same image runs as a Docker Space; the front matter at the top of this README configures it. In the Space settings, set:
+Hosting a Docker Space on Hugging Face needs a paid plan, so the guardrail is self-hosted. The trained model is in the Hugging Face model repo `ElDiabolo/nlp-pii-guardrail-models` (folder `xlmr-pii-v2`); ask us for read access, or use your own copy of `models/`. The container needs about 6 GB of RAM.
 
-| Name | Kind | Value |
-|---|---|---|
-| `MODELS_REPO` | variable | model repo with the folders `xlmr-pii-v2` and optionally `xlmr-pii`, `r-bilstm-pii/version_0` |
-| `HF_TOKEN` | secret | read token for that repo, if it is private |
-| `GUARDRAIL_API_KEY` | secret | callers must send it as `X-Guardrail-Key` |
-| `ALLOWED_UPSTREAMS` | variable | comma-separated base URLs the proxy may forward to, e.g. `https://api.openai.com/v1` |
+    git clone git@github.com:christopher-reinard/NLP-portfolio.git
+    cd NLP-portfolio
+    docker build -t pii-guardrail .
+    docker run --rm -p 8000:8000 \
+      -e MODELS_REPO=ElDiabolo/nlp-pii-guardrail-models \
+      -e HF_TOKEN=<read token with access to that repo> \
+      -e GUARDRAIL_API_KEY=<any secret you choose> \
+      -e ALLOWED_UPSTREAMS=https://api.openai.com/v1 \
+      pii-guardrail
 
-On start the container downloads the models and the toxicity classifiers, then serves the API. Without `GUARDRAIL_API_KEY` and `ALLOWED_UPSTREAMS` anyone could use the Space as an open relay. A model that is not installed answers `503`.
+On start the container downloads the model and the two toxicity classifiers (about 4 GB, a few minutes), then serves the API on port 8000. All four variables are optional:
+
+| Variable | Effect |
+|---|---|
+| `MODELS_REPO` | model repo to download into `models/`; leave it out when `./models` is mounted instead |
+| `HF_TOKEN` | read token for `MODELS_REPO`, if the repo is private |
+| `GUARDRAIL_API_KEY` | when set, every request must send it as `X-Guardrail-Key`; `/docs` has an "Authorize" button for it |
+| `ALLOWED_UPSTREAMS` | comma-separated base URLs the proxy may forward to; anything else answers `403` |
+
+A model that is not installed answers `503`. Check that it works:
+
+    curl -s -X POST localhost:8000/safety_guardrails/filter \
+      -H "X-Guardrail-Key: <your secret>" -H 'content-type: application/json' \
+      -d '{"input_string":"Ich bin Jonas Weber, IBAN DE89 3704 0044 0532 0130 00."}'
+
+The answer contains `Ich bin [PERSON_1], IBAN [IBAN_1].` Then point your OpenAI client at `http://localhost:8000/safety_guardrails/proxy/v1` as shown in [Putting the proxy in front of your endpoint](#putting-the-proxy-in-front-of-your-endpoint), with `X-Guardrail-Key` as an extra header.
+
+To make a running container reachable from outside for a demo, a free Cloudflare quick tunnel needs no account:
+
+    cloudflared tunnel --url http://localhost:8000
+
+It prints a public `https://….trycloudflare.com` address that works as long as the command and the container run. Always set `GUARDRAIL_API_KEY` and `ALLOWED_UPSTREAMS` before exposing the container; without them anyone could use it as an open relay.
+
+The same image also runs as a Docker Space on a paid Hugging Face plan; the front matter at the top of this README configures it, and the four variables go into the Space settings (the token and the key as secrets).
 
 ### Adversarial set
 
@@ -202,9 +228,8 @@ Results on the 204 cases (95 with PII, 46 toxic), whole filter including the reg
 
 Toxicity does not depend on the PII model: 76.1% of the toxic texts are caught (35/46), and 19.0% of the others are flagged (30/158). Most false alarms come from the gravitee classifier (27 of 158 alone, TextDetox alone 8); whether to drop it has to be decided on GermEval 2018, not on this set. Many PII false positives are public or fictional names (Dietmar Hopp, Harry Potter, Gandalf), Swabian or Bavarian insults read as names, and the eponym `Morbus Crohn`; most misses are spelled-out or obfuscated numbers and addresses. The BiLSTM-CRF here is `bilstm-piiv3`, which never predicts `JOB_TITLE`.
 
-### Results so far (dev split)
+### Dev results
 
-The test split stays untouched until all models are final.
 
 | | XLM-R v1 | BiLSTM-CRF | XLM-R v2 (`xlm-r`) |
 |---|---:|---:|---:|
@@ -217,6 +242,40 @@ The test split stays untouched until all models are final.
 | False-positive rate | 2.2% | 5.4% | 2.1% |
 
 The BiLSTM-CRF was trained before the company terms were added, so it has no numbers on them yet.
+
+### Test results (XLM-R v2)
+
+The final model was evaluated once on `data/test.jsonl` (13,069 texts, 34,542 gold spans), model only, without the regex:
+
+    uv run python -m src.safety_guardrails.evaluate src.safety_guardrails.transformer_detector:TransformerDetector --data data/test.jsonl
+
+| Label | P | R | F1 | R overlap | Support |
+|---|---:|---:|---:|---:|---:|
+| `PERSON` | 0.967 | 0.966 | 0.967 | 0.981 | 7,791 |
+| `LOCATION` | 0.916 | 0.926 | 0.921 | 0.956 | 5,618 |
+| `STREET` | 0.969 | 0.978 | 0.974 | 0.992 | 1,719 |
+| `ZIPCODE` | 0.992 | 0.995 | 0.994 | 0.998 | 1,294 |
+| `EMAIL` | 1.000 | 1.000 | 1.000 | 1.000 | 2,259 |
+| `PHONE` | 0.939 | 0.940 | 0.939 | 0.995 | 1,654 |
+| `ID_NUMBER` | 0.995 | 0.998 | 0.997 | 0.999 | 3,907 |
+| `CREDIT_CARD` | 0.981 | 0.982 | 0.981 | 0.999 | 934 |
+| `IBAN` | 1.000 | 1.000 | 1.000 | 1.000 | 163 |
+| `DATE` | 0.998 | 0.999 | 0.998 | 1.000 | 3,767 |
+| `AGE` | 0.929 | 0.943 | 0.936 | 0.983 | 1,496 |
+| `GENDER` | 0.994 | 0.997 | 0.996 | 0.999 | 1,450 |
+| `TITLE` | 0.980 | 0.989 | 0.985 | 1.000 | 1,928 |
+| `COMPANY_TERM` | 0.914 | 0.912 | 0.913 | 0.998 | 442 |
+| `JOB_TITLE` | 1.000 | 1.000 | 1.000 | 1.000 | 120 |
+| **micro** | **0.967** | **0.971** | **0.969** | | 34,542 |
+
+| Source | Micro F1 |
+|---|---:|
+| OpenPII de / en | 0.984 / 0.986 |
+| GermEval 2014 | 0.894 |
+| CoNLL-2003 | 0.926 |
+| Company terms de / en | 0.975 / 0.962 |
+
+False-positive rate: 2.5% (121 of 4,755 texts without PII get something masked). The test numbers are within one point of dev (micro F1 0.969 against 0.975), so the model selection on dev loss did not overfit dev. The weakest sources are the real news texts of GermEval and CoNLL, whose `LOCATION` and `PERSON` spans are harder than the synthetic OpenPII ones; the adversarial set above shows how much lower recall is on deliberately hard inputs.
 
 ### Toxicity threshold
 
