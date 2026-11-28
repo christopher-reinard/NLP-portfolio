@@ -1,0 +1,1 @@
+"""BiLSTM-CRF detector implementation and training workflow."""

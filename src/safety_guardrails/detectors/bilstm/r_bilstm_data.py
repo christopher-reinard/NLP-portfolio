@@ -7,7 +7,7 @@ from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import DataLoader, Dataset
 
 from src.safety_guardrails.data import Example, read_jsonl
-from src.safety_guardrails.r_tokenization import BIO_TAGS, RTokenization
+from src.safety_guardrails.detectors.bilstm.r_tokenization import BIO_TAGS, RTokenization
 
 
 class RNERDataset(Dataset):

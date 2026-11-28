@@ -7,9 +7,9 @@ import pyarrow.parquet as pq
 from datasets import load_dataset
 from huggingface_hub import HfFileSystem
 
-from src.safety_guardrails.data import Example, read_jsonl, write_jsonl
-from src.safety_guardrails.labels import HONORIFICS, NER_TO_LABEL, OPENPII_TO_LABEL
-from src.safety_guardrails.spans import Span
+from src.safety_guardrails.core.data import Example, read_jsonl, write_jsonl
+from src.safety_guardrails.core.labels import HONORIFICS, NER_TO_LABEL, OPENPII_TO_LABEL
+from src.safety_guardrails.core.spans import Span
 
 SEED = 42
 LANGS = ("de", "en")

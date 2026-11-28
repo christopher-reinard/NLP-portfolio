@@ -1,6 +1,6 @@
 import re
 
-from src.safety_guardrails.spans import Span
+from src.safety_guardrails.core.spans import Span
 
 IBAN_PATTERN = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b")
 EMAIL_PATTERN = re.compile(r"[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")

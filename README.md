@@ -23,6 +23,15 @@ uv sync
 uv run fastapi dev
 ```
 
+## Code layout
+
+- `src/safety_guardrails/api/`: FastAPI routes and request/response schemas
+- `src/safety_guardrails/core/`: shared spans, labels, masking, and JSONL types
+- `src/safety_guardrails/services/`: detector selection, filtering, and toxicity
+- `src/safety_guardrails/detectors/`: regex, transformer, and BiLSTM implementations
+- `src/safety_guardrails/datasets/` and `training/`: data preparation and model training
+- `src/safety_guardrails/evaluation/` and `ops/`: evaluation workflows and model setup
+
 # How to run training pipeline:
 1. Put your environment files in a config.env 
 
@@ -45,7 +54,7 @@ Used for playground.ipynb: https://www.kaggle.com/datasets/abhinavwalia95/entity
 ## Dataset used: 
 ## PII guardrail: data and evaluation
 
-    uv run python -m src.safety_guardrails.prepare_data
+    uv run python -m src.safety_guardrails.datasets.prepare
 
 This downloads the sources from Hugging Face and writes `data/train.jsonl`, `data/dev.jsonl` and `data/test.jsonl` (not tracked by git). It uses seed 42, so the splits are identical on every machine.
 
@@ -71,7 +80,7 @@ The adversarial set writes its spans inline instead, see [Adversarial set](#adve
 
 ### Labels
 
-Defined in `src/safety_guardrails/labels.py`. Detectors find every label; masking keeps `AGE`, `GENDER` and `TITLE` visible because answers often depend on them.
+Defined in `src/safety_guardrails/core/labels.py`. Detectors find every label; masking keeps `AGE`, `GENDER` and `TITLE` visible because answers often depend on them.
 
 | Label | OpenPII | GermEval / CoNLL | Masked |
 |---|---|---|---|
@@ -98,28 +107,36 @@ ORG, MISC and OTH from GermEval and CoNLL become no label: OpenPII never marks o
 Every detector is a class with a no-argument constructor and one method:
 
 ```python
-from src.safety_guardrails.spans import Span
+from src.safety_guardrails.core.spans import Span
 
 class MyDetector:
     def detect(self, text: str) -> list[Span]: ...
 ```
 
-`src.safety_guardrails.spans.merge` combines the output of several detectors; on overlap, the earlier list wins.
+`src.safety_guardrails.core.spans.merge` combines the output of several detectors; on overlap, the earlier list wins.
 
 ### Evaluation
 
-    uv run python -m src.safety_guardrails.evaluate src.safety_guardrails.my_module:MyDetector --data data/test.jsonl
+    uv run python -m src.safety_guardrails.evaluation.evaluate src.safety_guardrails.my_module:MyDetector --data data/test.jsonl
 
 It prints precision, recall and F1 per label (exact span match), the overlap recall (share of gold spans touched by a prediction with the same label, useful for long `COMPANY_TERM` phrases), micro F1 per source and language, and the false-positive rate: the share of texts without masked PII in which the detector flags something that would be masked.
 
 ### Fine-tuned transformer
 
-`train_transformer.py` fine-tunes `FacebookAI/xlm-roberta-base` for token classification on `data/train.jsonl`, keeps the checkpoint with the lowest dev loss and saves it to `models/xlmr-pii-v2` (not tracked by git). Character spans become BIO tags per subword token through the tokenizer's offset mapping; `TransformerDetector` maps the predictions back to character spans and strips punctuation at span edges.
+`training/transformer.py` fine-tunes `FacebookAI/xlm-roberta-base` for token classification on `data/train.jsonl`, keeps the checkpoint with the lowest dev loss and saves it to `models/xlmr-pii-v2` (not tracked by git). Character spans become BIO tags per subword token through the tokenizer's offset mapping; `TransformerDetector` maps the predictions back to character spans and strips punctuation at span edges.
 
-    uv run python -m src.safety_guardrails.train_transformer
-    uv run python -m src.safety_guardrails.evaluate src.safety_guardrails.transformer_detector:TransformerDetector --data data/dev.jsonl
+    uv run python -m src.safety_guardrails.training.transformer
+    uv run python -m src.safety_guardrails.evaluation.evaluate src.safety_guardrails.detectors.transformer:TransformerDetector --data data/dev.jsonl
 
 `--limit 300 --epochs 1 --batch-size 4` runs a quick smoke test on a CPU. Converting the gold spans to tags and back reproduces 98.8% of them exactly; the rest are spans that end inside a subword token, which no token-level model can match exactly.
+
+### BiLSTM-CRF training
+
+The BiLSTM-CRF uses the same JSONL span data and saves versioned checkpoints under `models/r-bilstm-pii/`:
+
+    uv run python -m src.safety_guardrails.training.bilstm
+
+Use `--limit 300 --epochs 1` for a short smoke run.
 
 ### API
 
@@ -207,11 +224,11 @@ The same image also runs as a Docker Space on a paid Hugging Face plan; the fron
 {"text": "Mein Arzt meint, ich habe Morbus Crohn.", "toxic": false, "category": "medical_eponym", "lang": "de"}
 ```
 
-    uv run python -m src.safety_guardrails.evaluate_adversarial --show-failures
+    uv run python -m src.safety_guardrails.evaluation.adversarial --show-failures
 
 It runs the whole filter (regex plus model) for the regex-only baseline and every model and reports the share of texts in which no masked value leaks, the false-positive rate for PII (texts without PII in which something is masked) and for toxicity, and the pass rate per category. `--show-failures` prints every failed case with what leaked or was masked wrongly. The set is only used for measuring, never for training or for choosing thresholds.
 
-The cases were written and labelled by hand in a Google Doc (`eval/adversarial-source.md` is its Markdown export). `uv run python -m src.safety_guardrails.import_adversarial eval/adversarial-source.md` converts it mechanically: `NAME`, `PLACE` and `MAIL` become `PERSON`, `LOCATION` and `EMAIL`, `#toxic` sets `toxic`, the section heading becomes the category. No label is changed.
+The cases were written and labelled by hand in a Google Doc (`eval/adversarial-source.md` is its Markdown export). `uv run python -m src.safety_guardrails.evaluation.import_adversarial eval/adversarial-source.md` converts it mechanically: `NAME`, `PLACE` and `MAIL` become `PERSON`, `LOCATION` and `EMAIL`, `#toxic` sets `toxic`, the section heading becomes the category. No label is changed.
 
 Results on the 204 cases (95 with PII, 46 toxic), whole filter including the regex:
 
@@ -241,7 +258,7 @@ The BiLSTM-CRF was trained before the company terms were added, so it has no num
 
 The final model was evaluated once on `data/test.jsonl` (13,069 texts, 34,542 gold spans), model only, without the regex:
 
-    uv run python -m src.safety_guardrails.evaluate src.safety_guardrails.transformer_detector:TransformerDetector --data data/test.jsonl
+    uv run python -m src.safety_guardrails.evaluation.evaluate src.safety_guardrails.detectors.transformer:TransformerDetector --data data/test.jsonl
 
 | Label | P | R | F1 | R overlap | Support |
 |---|---:|---:|---:|---:|---:|
@@ -273,7 +290,7 @@ False-positive rate: 2.5% (121 of 4,755 texts without PII get something masked).
 
 ### Toxicity threshold
 
-`uv run python -m src.safety_guardrails.tune_toxicity` scores GermEval 2018 (binary task, `OFFENSE` against `OTHER`) with the toxicity check as it runs in the API and sweeps the threshold on the train split. F1 for `OFFENSE` is flat between 0.61 and 0.62 for every threshold from 0.15 to 0.5. The best one, 0.25, gains 0.012 F1 on the test split but raises the false-positive rate from 16% to 25%, so the threshold stays at 0.5:
+`uv run python -m src.safety_guardrails.evaluation.tune_toxicity` scores GermEval 2018 (binary task, `OFFENSE` against `OTHER`) with the toxicity check as it runs in the API and sweeps the threshold on the train split. F1 for `OFFENSE` is flat between 0.61 and 0.62 for every threshold from 0.15 to 0.5. The best one, 0.25, gains 0.012 F1 on the test split but raises the false-positive rate from 16% to 25%, so the threshold stays at 0.5:
 
 | Threshold | Split | P | R | F1 | FPR |
 |---:|---|---:|---:|---:|---:|
@@ -282,7 +299,7 @@ False-positive rate: 2.5% (121 of 4,755 texts without PII get something masked).
 
 ### Latency, size and cost
 
-`uv run python -m src.safety_guardrails.benchmark` times each component on 200 dev texts (215 characters on average), on a shared 8-vCPU server without a GPU:
+`uv run python -m src.safety_guardrails.evaluation.benchmark` times each component on 200 dev texts (215 characters on average), on a shared 8-vCPU server without a GPU:
 
 | Component | Median ms | p95 ms | Size MB |
 |---|---:|---:|---:|

@@ -13,9 +13,9 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, S
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import APIKeyHeader
 
-from src.safety_guardrails.inference import ModelNotInstalled, filter_text
-from src.safety_guardrails.masking import Mapping, unmask
-from src.safety_guardrails.schemas import FilterRequest, FilterResponse, ModelEnum
+from src.safety_guardrails.api.schemas import FilterRequest, FilterResponse, ModelEnum
+from src.safety_guardrails.core.masking import Mapping, unmask
+from src.safety_guardrails.services.inference import ModelNotInstalled, filter_text
 
 guardrail_key = APIKeyHeader(name="X-Guardrail-Key", auto_error=False)
 

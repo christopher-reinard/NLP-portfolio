@@ -2,9 +2,9 @@ import argparse
 import importlib
 from collections import Counter, defaultdict
 
-from src.safety_guardrails.data import Example, read_jsonl
-from src.safety_guardrails.labels import MASKED_BY_DEFAULT
-from src.safety_guardrails.spans import Detector, Span
+from src.safety_guardrails.core.data import Example, read_jsonl
+from src.safety_guardrails.core.labels import MASKED_BY_DEFAULT
+from src.safety_guardrails.core.spans import Detector, Span
 
 
 def load_detector(target: str, dir: str | None = None) -> Detector:
@@ -62,7 +62,7 @@ def evaluate(examples: list[Example], predictions: list[list[Span]]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("detector", help="module:ClassName, e.g. src.safety_guardrails.regex_detector:RegexDetector")
+    parser.add_argument("detector", help="module:ClassName, e.g. src.safety_guardrails.detectors.regex:RegexDetector")
     parser.add_argument("--model-dir", help="model directory, if the detector should not use its default")
     parser.add_argument("--data", default="data/test.jsonl")
     args = parser.parse_args()

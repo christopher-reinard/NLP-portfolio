@@ -11,8 +11,8 @@ from transformers import (
     TrainingArguments,
 )
 
-from src.safety_guardrails.data import Example, read_jsonl
-from src.safety_guardrails.transformer_detector import BIO_TAGS, MAX_LENGTH, tags_for_offsets
+from src.safety_guardrails.core.data import Example, read_jsonl
+from src.safety_guardrails.detectors.transformer import BIO_TAGS, MAX_LENGTH, tags_for_offsets
 
 
 class ProgressLog(TrainerCallback):

@@ -5,8 +5,8 @@ from pathlib import Path
 import lightning as L
 from lightning.pytorch.callbacks import EarlyStopping
 
-from src.safety_guardrails.r_bilstm_data import RBiLSTMDataModule
-from src.safety_guardrails.r_bilstm_model import LitBiLSTMCRF
+from src.safety_guardrails.detectors.bilstm.data import RBiLSTMDataModule
+from src.safety_guardrails.detectors.bilstm.model import LitBiLSTMCRF
 
 
 def build_parser() -> argparse.ArgumentParser:

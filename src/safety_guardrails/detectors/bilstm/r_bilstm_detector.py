@@ -3,8 +3,8 @@ from pathlib import Path
 
 import torch
 
-from src.safety_guardrails.r_bilstm_model import LitBiLSTMCRF
-from src.safety_guardrails.r_tokenization import RTokenization
+from src.safety_guardrails.detectors.bilstm.r_bilstm_model import LitBiLSTMCRF
+from src.safety_guardrails.detectors.bilstm.r_tokenization import RTokenization
 from src.safety_guardrails.spans import Span
 
 DEFAULT_MODEL_DIR = "models/r-bilstm-pii/version_0"

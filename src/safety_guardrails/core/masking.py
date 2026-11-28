@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 
-from src.safety_guardrails.labels import MASKED_BY_DEFAULT
-from src.safety_guardrails.spans import Span
+from src.safety_guardrails.core.labels import MASKED_BY_DEFAULT
+from src.safety_guardrails.core.spans import Span
 
 
 @dataclass

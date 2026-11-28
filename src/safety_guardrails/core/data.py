@@ -2,7 +2,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from src.safety_guardrails.spans import Span
+from src.safety_guardrails.core.spans import Span
 
 
 @dataclass

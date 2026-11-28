@@ -2,8 +2,8 @@ from dataclasses import dataclass
 
 from transformers import AutoTokenizer, PreTrainedTokenizerBase
 
-from src.safety_guardrails.labels import LABELS
-from src.safety_guardrails.spans import Span
+from src.safety_guardrails.core.labels import LABELS
+from src.safety_guardrails.core.spans import Span
 
 TRAINED_LABELS = list(LABELS)
 BIO_TAGS = ["O"] + [f"{prefix}-{label}" for label in TRAINED_LABELS for prefix in ("B", "I")]

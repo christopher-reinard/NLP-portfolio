@@ -4,11 +4,11 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass
 
-from src.safety_guardrails.inference import TOXICITY_THRESHOLD, get_detector, toxicity
-from src.safety_guardrails.labels import LABELS, MASKED_BY_DEFAULT
-from src.safety_guardrails.regex_detector import RegexDetector
-from src.safety_guardrails.schemas import ModelEnum
-from src.safety_guardrails.spans import Span, merge
+from src.safety_guardrails.api.schemas import ModelEnum
+from src.safety_guardrails.core.labels import LABELS, MASKED_BY_DEFAULT
+from src.safety_guardrails.core.spans import Span, merge
+from src.safety_guardrails.detectors.regex import RegexDetector
+from src.safety_guardrails.services.inference import TOXICITY_THRESHOLD, get_detector, toxicity
 
 MARKUP = re.compile(r"\[((?:[^\[\]]|\[[^\[\]]*\])+?)\|(" + "|".join(LABELS) + r")\]")
 
