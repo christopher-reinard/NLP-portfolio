@@ -5,8 +5,10 @@ services:
       PROXY_UPSTREAM_BASE_URL: ${PROXY_UPSTREAM_BASE_URL:-https://api.openai.com/v1}
       GUARDRAIL_LOG_EXCHANGES: ${GUARDRAIL_LOG_EXCHANGES:-0}
       ALLOW_USER_OVERRIDE: ${ALLOW_USER_OVERRIDE:-1}
+      MODELS_REPO: ${MODELS_REPO:-}
+      HF_TOKEN: ${HF_TOKEN:-}
     volumes:
-      - ./models:/app/models:ro
+      - ./models:/app/models
       - huggingface:/app/.cache/huggingface
     ports:
       - "8000:8000"
@@ -18,6 +20,8 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       ENABLE_OLLAMA_API: "false"
       DEFAULT_MODEL_PARAMS: '{"function_calling": "legacy"}'
+      DEFAULT_MODELS: ${DEFAULT_MODELS:-}
+      WEBUI_AUTH: ${WEBUI_AUTH:-True}
     volumes:
       - open-webui:/app/backend/data
     ports:

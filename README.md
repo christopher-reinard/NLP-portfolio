@@ -171,7 +171,24 @@ Your endpoint receives `Ich bin [PERSON_1] ...`; the answer you get back contain
     cp .env.example .env
     docker compose up --build
 
-Put your API key into `.env` first. This starts the guardrail on port 8000 and Open WebUI on port 3000, with Open WebUI talking to the upstream only through the proxy. Open WebUI is set to its legacy function calling, so it does not send native `tools` to the upstream: reasoning models such as GPT-6 Luna reject tools together with reasoning on `/v1/chat/completions`, and the proxy would not put the original values back into tool-call arguments. `PROXY_UPSTREAM_BASE_URL` selects another OpenAI-compatible upstream. The trained models are mounted from `./models`, so copy them there first; the toxicity models are downloaded on the first request and kept in a volume. The image installs the CPU build of PyTorch.
+Put your API key into `.env` first. This starts the guardrail on port 8000 and Open WebUI on port 3000, with Open WebUI talking to the upstream only through the proxy. Open WebUI is set to its legacy function calling, so it does not send native `tools` to the upstream: reasoning models such as GPT-6 Luna reject tools together with reasoning on `/v1/chat/completions`, and the proxy would not put the original values back into tool-call arguments. `PROXY_UPSTREAM_BASE_URL` selects another OpenAI-compatible upstream. The trained models are mounted from `./models`, so copy them there first, or set `MODELS_REPO` and `HF_TOKEN` (see the table below) and they are downloaded into `./models` on start; the toxicity models are downloaded on start and kept in a volume. The image installs the CPU build of PyTorch.
+
+#### Open WebUI for other teams
+
+To let others chat through the guardrail without installing anything, expose Open WebUI instead of the API. Set these in `.env`:
+
+    WEBUI_AUTH=False
+    DEFAULT_MODELS=gpt-6-luna
+    GUARDRAIL_LOG_EXCHANGES=1
+
+`WEBUI_AUTH=False` removes the login, so everyone with the link chats with your `OPENAI_API_KEY`; set a monthly budget for that key in the OpenAI dashboard. Open WebUI only accepts it on a fresh data volume, so remove the old one once (this deletes all Open WebUI chats and accounts) and start with a tunnel to port 3000:
+
+    docker compose down
+    docker volume rm "$(basename "$PWD" | tr '[:upper:]' '[:lower:]')_open-webui"
+    docker compose up -d
+    cloudflared tunnel --url http://localhost:3000
+
+Share the printed `https://….trycloudflare.com` address. `docker compose logs -f guardrail` shows live what each message looks like when it reaches the LLM; that log holds the participants' original values, so turn it off again afterwards. Stopping the tunnel ends public access; set `WEBUI_AUTH=True` and repeat the volume reset to bring the login back.
 
 ### Running it for another team
 
@@ -210,7 +227,7 @@ To make a running container reachable from outside for a demo, a free Cloudflare
 
 It prints a public `https://….trycloudflare.com` address that works as long as the command and the container run. Always set `GUARDRAIL_API_KEY` and `ALLOWED_UPSTREAMS` before exposing the container; without them anyone could use it as an open relay.
 
-The same image also runs as a Docker Space on a paid Hugging Face plan; the front matter at the top of this README configures it, and the four variables go into the Space settings (the token and the key as secrets).
+The same image also runs as a Docker Space on a paid Hugging Face plan, with `sdk: docker` and `app_port: 8000` in the Space's README front matter and the four variables in the Space settings (the token and the key as secrets).
 
 ### Adversarial set
 
