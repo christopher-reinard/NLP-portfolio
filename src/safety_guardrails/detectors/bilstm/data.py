@@ -6,8 +6,9 @@ import torch
 from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import DataLoader, Dataset
 
-from src.safety_guardrails.data import Example, read_jsonl
-from src.safety_guardrails.r_tokenization import BIO_TAGS, RTokenization
+from src.safety_guardrails.core.data import Example, read_jsonl
+from src.safety_guardrails.core.paths import SPLITS_DIR
+from src.safety_guardrails.detectors.bilstm.tokenization import BIO_TAGS, RTokenization
 
 
 class RNERDataset(Dataset):
@@ -34,9 +35,9 @@ class RBiLSTMDataModule(L.LightningDataModule):
     def __init__(
         self,
         tokenizer_name: str,
-        train_path: str = "data/train.jsonl",
-        dev_path: str = "data/dev.jsonl",
-        test_path: str = "data/test.jsonl",
+        train_path: str | Path = SPLITS_DIR / "train.jsonl",
+        dev_path: str | Path = SPLITS_DIR / "dev.jsonl",
+        test_path: str | Path = SPLITS_DIR / "test.jsonl",
         batch_size: int = 32,
         num_workers: int = 0,
         max_length: int = 512,
@@ -44,9 +45,9 @@ class RBiLSTMDataModule(L.LightningDataModule):
     ):
         super().__init__()
         self.tokenization = RTokenization(tokenizer_name, max_length=max_length)
-        self.train_path = train_path
-        self.dev_path = dev_path
-        self.test_path = test_path
+        self.train_path = str(train_path)
+        self.dev_path = str(dev_path)
+        self.test_path = str(test_path)
         self.batch_size = batch_size
         self.num_workers = num_workers
         self.limit = limit

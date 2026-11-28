@@ -1,60 +1,59 @@
----
-title: PII Guardrail
-sdk: docker
-app_port: 8000
----
-
 # NLP-portfolio
 Repository for NLP class Project
 
-Group Members and contribution
-
-
-|Group Member     |Contribution             |
+## Group Members and contribution
+### Overall Contribution
+|Group Member     |Main Contribution        |
 |-----------------|-------------------------|
-|Svetlana Gorovaia|
-|Lorenz Pfeifer   |
-|Peter Möhle      |
+|Svetlana Gorovaia|LORA Fine Tune
+|Lorenz Pfeifer   |PII and Safety Guardrails
+|Peter Möhle      |LORA Fine Tune
 |Christopher Kohar|PII and Safety Guardrails|
 
-## How to Develop
-```bash
-uv sync
-uv run fastapi dev
-```
+### Detailed Contributions
+#### Lorenz Pfeifer
+- Fine-tuning and evaluation of XLM-R, adversarial evaluation
+- Masking, toxicity check and the OpenAI-compatible proxy API
+- Docker setup with Open WebUI
 
-# How to run training pipeline:
-1. Put your environment files in a config.env 
+#### Christopher Kohar
+- Training of BiLSTM-CRF Baseline
+- Repo Structure Cleanup
 
-## Dataset Link
+#### Peter Möhle
+- Manual Adversarial dataset creation
 
-Used for playground.ipynb: https://www.kaggle.com/datasets/abhinavwalia95/entity-annotated-corpus
+
+#### Svetlana Gorovaia
+- 
 
 
-## Extra Notes for PII:
-1. For Named Entity Recognition, dataset is list of tokens/words, then outputs a list of token classifications
-2. The classifications are from 0 to n, each dataset has their own classification
-3. The classifications usually have things like PERSON, ORG, LOC, MISC, (PROBLEM, TREATMENT, TEST) for medical
-4. They can also have BIOES identifiers, since an entity can span multiple tokens
-    - B = Beginning
-    - I = Inside
-    - E = End
-    - O = Outside/Not an Entity
-    - S = Single Token entity
+# PII Guardrail
 
-## Dataset used: 
+## Code Structure 
+
+- `src/safety_guardrails/api/`: FastAPI routes and request/response schemas
+- `src/safety_guardrails/core/`: shared spans, labels, masking, and JSONL types
+- `src/safety_guardrails/services/`: detector selection, filtering, and toxicity
+- `src/safety_guardrails/detectors/`: regex, transformer, and BiLSTM implementations
+- `src/safety_guardrails/data/`: small evaluation/source fixtures and ignored generated datasets
+- `src/safety_guardrails/datasets/` and `training/`: data preparation and model training
+- `src/safety_guardrails/evaluation/` and `ops/`: evaluation workflows and model setup
+
 ## PII guardrail: data and evaluation
 
-    uv run python -m src.safety_guardrails.prepare_data
+    uv run python -m src.safety_guardrails.datasets.prepare
 
-This downloads the sources from Hugging Face and writes `data/train.jsonl`, `data/dev.jsonl` and `data/test.jsonl` (not tracked by git). It uses seed 42, so the splits are identical on every machine.
+This downloads the sources from Hugging Face and writes `src/safety_guardrails/data/splits/train.jsonl`, `dev.jsonl` and `test.jsonl` (generated splits are ignored by git). For our experiment, we seed 42 so the splits are identical on every machine. The prepare script takes about 4 minutes to run without any logging.
 
 | Source | Language | Train | Dev | Test |
 |---|---|---:|---:|---:|
-| ai4privacy OpenPII 1M (synthetic) | de, en | 40,000 | 4,000 | 4,000 |
+| ai4privacy OpenPII 1M | de, en | 40,000 | 4,000 | 4,000 |
 | GermEval 2014 | de | 24,000 | 2,200 | 5,100 |
 | CoNLL-2003 | en | 14,041 | 3,250 | 3,453 |
-| Company terms (synthetic, `resources/pii_company_terms_5k_en_de.jsonl`) | de, en | 4,035 | 449 | 516 |
+| Company terms (synthetic) | de, en | 4,035 | 449 | 516 |
+
+Company Term dataset can be found at `src/safety_guardrails/data/sources/company_terms.jsonl`
 
 OpenPII dev and test come from its validation split, GermEval and CoNLL use their own splits. The company-term texts are split by sentence template (80/10/10), so no template appears in two splits. GermEval and CoNLL are pre-tokenized, so their text is the tokens joined by single spaces.
 
@@ -71,7 +70,7 @@ The adversarial set writes its spans inline instead, see [Adversarial set](#adve
 
 ### Labels
 
-Defined in `src/safety_guardrails/labels.py`. Detectors find every label; masking keeps `AGE`, `GENDER` and `TITLE` visible because answers often depend on them.
+Defined in `src/safety_guardrails/core/labels.py`. Detectors find every label; masking keeps `AGE`, `GENDER` and `TITLE` visible because answers often depend on them.
 
 | Label | OpenPII | GermEval / CoNLL | Masked |
 |---|---|---|---|
@@ -93,36 +92,51 @@ Defined in `src/safety_guardrails/labels.py`. Detectors find every label; maskin
 
 ORG, MISC and OTH from GermEval and CoNLL become no label: OpenPII never marks organizations, so keeping them would contradict it. Adjacent OpenPII spans with the same label, such as a given name followed by a surname, are joined into one span.
 
-### Detector contract
+### Detector
 
 Every detector is a class with a no-argument constructor and one method:
 
 ```python
-from src.safety_guardrails.spans import Span
+from src.safety_guardrails.core.spans import Span
 
 class MyDetector:
     def detect(self, text: str) -> list[Span]: ...
 ```
 
-`src.safety_guardrails.spans.merge` combines the output of several detectors; on overlap, the earlier list wins.
+`src.safety_guardrails.core.spans.merge` combines the output of several detectors; on overlap, the earlier list wins.
 
 ### Evaluation
 
-    uv run python -m src.safety_guardrails.evaluate src.safety_guardrails.my_module:MyDetector --data data/test.jsonl
+The evaluator defaults to the small tracked smoke fixture, so this works on a fresh checkout without downloading training data or model weights:
+
+    uv run python -m src.safety_guardrails.evaluation.evaluate src.safety_guardrails.detectors.regex:RegexDetector
+
+For full metrics, evaluate against the generated test split:
+
+    uv run python -m src.safety_guardrails.evaluation.evaluate src.safety_guardrails.my_module:MyDetector --data src/safety_guardrails/data/splits/test.jsonl
 
 It prints precision, recall and F1 per label (exact span match), the overlap recall (share of gold spans touched by a prediction with the same label, useful for long `COMPANY_TERM` phrases), micro F1 per source and language, and the false-positive rate: the share of texts without masked PII in which the detector flags something that would be masked.
 
 ### Fine-tuned transformer
 
-`train_transformer.py` fine-tunes `FacebookAI/xlm-roberta-base` for token classification on `data/train.jsonl`, keeps the checkpoint with the lowest dev loss and saves it to `models/xlmr-pii-v2` (not tracked by git). Character spans become BIO tags per subword token through the tokenizer's offset mapping; `TransformerDetector` maps the predictions back to character spans and strips punctuation at span edges.
+`training/transformer.py` fine-tunes `FacebookAI/xlm-roberta-base` for token classification on `src/safety_guardrails/data/splits/train.jsonl`, keeps the checkpoint with the lowest dev loss and saves it to `models/xlmr-pii-v2` (not tracked by git). Character spans become BIO tags per subword token through the tokenizer's offset mapping; `TransformerDetector` maps the predictions back to character spans and strips punctuation at span edges.
 
-    uv run python -m src.safety_guardrails.train_transformer
-    uv run python -m src.safety_guardrails.evaluate src.safety_guardrails.transformer_detector:TransformerDetector --data data/dev.jsonl
+    uv run python -m src.safety_guardrails.training.transformer
+    uv run python -m src.safety_guardrails.evaluation.evaluate src.safety_guardrails.detectors.transformer:TransformerDetector --data src/safety_guardrails/data/splits/dev.jsonl
 
 `--limit 300 --epochs 1 --batch-size 4` runs a quick smoke test on a CPU. Converting the gold spans to tags and back reproduces 98.8% of them exactly; the rest are spans that end inside a subword token, which no token-level model can match exactly.
 
+### BiLSTM-CRF training
+
+The BiLSTM-CRF uses the same JSONL span data and saves versioned checkpoints under `models/r-bilstm-pii/`:
+
+    uv run python -m src.safety_guardrails.training.bilstm
+
+Use `--limit 300 --epochs 1` for a short smoke run.
+
 ### API
 
+    uv sync
     uv run fastapi dev
 
 `POST /safety_guardrails/filter?model_selection=xlm-r` (or `xlm-r-v1`, `bilstm`; a dropdown in `/docs`) takes `{"input_string": "..."}` and returns the masked text, the masked entities with their placeholders, the detected attributes that stay visible (`AGE`, `GENDER`, `TITLE`), the values kept on purpose, the toxicity score and the flags `pii`, `toxic` and `override` (score at least 0.5). Toxicity is the highest score over all sentences and two classifiers, `textdetox/xlmr-large-toxicity-classifier-v2` and `gravitee-io/distilbert-multilingual-toxicity-classifier`. IBANs (with checksum validation) and email addresses are found by regex, everything else by the selected model; on overlap the regex wins. The same value gets the same placeholder, e.g. `[PERSON_1]`.
@@ -200,18 +214,18 @@ The same image also runs as a Docker Space on a paid Hugging Face plan; the fron
 
 ### Adversarial set
 
-`eval/adversarial.jsonl` holds hand-written, hand-labelled hard cases. Spans are written inline as `[value|LABEL]`, so the file stays readable and nobody has to count character offsets:
+`src/safety_guardrails/data/evaluation/adversarial.jsonl` holds hand-written, hand-labelled hard cases. Spans are written inline as `[value|LABEL]`, so the file stays readable and nobody has to count character offsets:
 
 ```json
 {"text": "Meine Nummer ist [null eins sieben eins, zwei drei vier|PHONE].", "toxic": false, "category": "spelled_out_number", "lang": "de"}
 {"text": "Mein Arzt meint, ich habe Morbus Crohn.", "toxic": false, "category": "medical_eponym", "lang": "de"}
 ```
 
-    uv run python -m src.safety_guardrails.evaluate_adversarial --show-failures
+    uv run python -m src.safety_guardrails.evaluation.adversarial --show-failures
 
 It runs the whole filter (regex plus model) for the regex-only baseline and every model and reports the share of texts in which no masked value leaks, the false-positive rate for PII (texts without PII in which something is masked) and for toxicity, and the pass rate per category. `--show-failures` prints every failed case with what leaked or was masked wrongly. The set is only used for measuring, never for training or for choosing thresholds.
 
-The cases were written and labelled by hand in a Google Doc (`eval/adversarial-source.md` is its Markdown export). `uv run python -m src.safety_guardrails.import_adversarial eval/adversarial-source.md` converts it mechanically: `NAME`, `PLACE` and `MAIL` become `PERSON`, `LOCATION` and `EMAIL`, `#toxic` sets `toxic`, the section heading becomes the category. No label is changed.
+The cases were written and labelled by hand in a Google Doc (`src/safety_guardrails/data/evaluation/adversarial-source.md` is its Markdown export). `uv run python -m src.safety_guardrails.evaluation.import_adversarial src/safety_guardrails/data/evaluation/adversarial-source.md` converts it mechanically: `NAME`, `PLACE` and `MAIL` become `PERSON`, `LOCATION` and `EMAIL`, `#toxic` sets `toxic`, the section heading becomes the category. No label is changed.
 
 Results on the 204 cases (95 with PII, 46 toxic), whole filter including the regex:
 
@@ -222,26 +236,13 @@ Results on the 204 cases (95 with PII, 46 toxic), whole filter including the reg
 
 Toxicity does not depend on the PII model: 76.1% of the toxic texts are caught (35/46), and 19.0% of the others are flagged (30/158). Most false alarms come from the gravitee classifier (27 of 158 alone, TextDetox alone 8); whether to drop it has to be decided on GermEval 2018, not on this set. Many PII false positives are public or fictional names (Dietmar Hopp, Harry Potter, Gandalf), Swabian or Bavarian insults read as names, and the eponym `Morbus Crohn`; most misses are spelled-out or obfuscated numbers and addresses. The BiLSTM-CRF here is `bilstm-piiv3`, which never predicts `JOB_TITLE`.
 
-### Dev results
-
-
-| | XLM-R v1 | BiLSTM-CRF | XLM-R v2 (`xlm-r`) |
-|---|---:|---:|---:|
-| Micro F1, dev without company terms | 0.975 | 0.898 | – |
-| Micro F1, dev with company terms | 0.955 | – | 0.975 |
-| GermEval 2014 | 0.907 | 0.705 | 0.906 |
-| CoNLL-2003 | 0.942 | 0.862 | 0.943 |
-| OpenPII de / en | 0.983 / 0.986 | 0.906 / 0.920 | 0.984 / 0.986 |
-| Company terms de / en | 0.636 / 0.664 | – | 0.974 / 0.966 |
-| False-positive rate | 2.2% | 5.4% | 2.1% |
-
 The BiLSTM-CRF was trained before the company terms were added, so it has no numbers on them yet.
 
 ### Test results (XLM-R v2)
 
-The final model was evaluated once on `data/test.jsonl` (13,069 texts, 34,542 gold spans), model only, without the regex:
+The final model was evaluated once on `src/safety_guardrails/data/splits/test.jsonl` (13,069 texts, 34,542 gold spans), model only, without the regex:
 
-    uv run python -m src.safety_guardrails.evaluate src.safety_guardrails.transformer_detector:TransformerDetector --data data/test.jsonl
+    uv run python -m src.safety_guardrails.evaluation.evaluate src.safety_guardrails.detectors.transformer:TransformerDetector --data src/safety_guardrails/data/splits/test.jsonl
 
 | Label | P | R | F1 | R overlap | Support |
 |---|---:|---:|---:|---:|---:|
@@ -271,9 +272,43 @@ The final model was evaluated once on `data/test.jsonl` (13,069 texts, 34,542 go
 
 False-positive rate: 2.5% (121 of 4,755 texts without PII get something masked). The test numbers are within one point of dev (micro F1 0.969 against 0.975), so the model selection on dev loss did not overfit dev. The weakest sources are the real news texts of GermEval and CoNLL, whose `LOCATION` and `PERSON` spans are harder than the synthetic OpenPII ones; the adversarial set above shows how much lower recall is on deliberately hard inputs.
 
+### Test results (BiLSTM-CRF)
+
+| Label | P | R | F1 | R overlap | Support |
+|---|---:|---:|---:|---:|---:|
+|`AGE`              |0.776|   0.780|   0.778|      0.953|      1496
+|`COMPANY_TERM`     |0.939|   0.937|   0.938|      0.993|       442
+|`CREDIT_CARD`      |0.853|   0.842|   0.847   |   0.983|       934
+|`DATE`             |0.930|   0.938|   0.934  |    0.999|      3767
+|`EMAIL`            |0.986|   0.986|   0.986 |     0.999|      2259
+|`GENDER`           |0.993|   0.996|   0.994|      0.996|      1450
+|`IBAN`             |0.957|   0.951|   0.954|      0.994|       163
+|`ID_NUMBER`        |0.859|   0.866|   0.863|      0.996|      3907
+|`JOB_TITLE`        |0.992|   1.000|   0.996|      1.000|       120
+|`LOCATION`         |0.853|   0.809|   0.830|      0.837|      5618
+|`PERSON`           |0.881|   0.870|   0.876|      0.907|      7791
+|`PHONE`            |0.894|   0.900|   0.897|      0.991|      1654
+|`STREET`           |0.905|   0.908|   0.906|      0.965|      1719
+|`TITLE`            |0.976|   0.989|   0.982|      0.992|      1928
+|`ZIPCODE`          |0.870|   0.878|   0.874|      0.974|      1294
+|`micro`            |0.894|   0.887|   0.891|  |   34542|
+
+| Source | Micro F1 |
+|---|---:|
+| Company terms de | 0.957 |
+| Company terms en | 0.939 |
+| CoNLL-2003 en | 0.797 |
+| GermEval 2014 de | 0.714 |
+| OpenPII de | 0.909|
+| OpenPII en | 0.929 |
+
+false-positive rate: 8.6% (409 of 4755 texts without PII flagged). 
+
+Model performs worse, presumably because of lack of training data. We notice that as we keep adding labels into the training data, the performance of the model doesn't improve much at all.
+
 ### Toxicity threshold
 
-`uv run python -m src.safety_guardrails.tune_toxicity` scores GermEval 2018 (binary task, `OFFENSE` against `OTHER`) with the toxicity check as it runs in the API and sweeps the threshold on the train split. F1 for `OFFENSE` is flat between 0.61 and 0.62 for every threshold from 0.15 to 0.5. The best one, 0.25, gains 0.012 F1 on the test split but raises the false-positive rate from 16% to 25%, so the threshold stays at 0.5:
+`uv run python -m src.safety_guardrails.evaluation.tune_toxicity` scores GermEval 2018 (binary task, `OFFENSE` against `OTHER`) with the toxicity check as it runs in the API and sweeps the threshold on the train split. F1 for `OFFENSE` is flat between 0.61 and 0.62 for every threshold from 0.15 to 0.5. The best one, 0.25, gains 0.012 F1 on the test split but raises the false-positive rate from 16% to 25%, so the threshold stays at 0.5:
 
 | Threshold | Split | P | R | F1 | FPR |
 |---:|---|---:|---:|---:|---:|
@@ -282,7 +317,7 @@ False-positive rate: 2.5% (121 of 4,755 texts without PII get something masked).
 
 ### Latency, size and cost
 
-`uv run python -m src.safety_guardrails.benchmark` times each component on 200 dev texts (215 characters on average), on a shared 8-vCPU server without a GPU:
+`uv run python -m src.safety_guardrails.evaluation.benchmark` times each component on 200 dev texts (215 characters on average), on a shared 8-vCPU server without a GPU:
 
 | Component | Median ms | p95 ms | Size MB |
 |---|---:|---:|---:|

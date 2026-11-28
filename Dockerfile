@@ -11,4 +11,4 @@ COPY src ./src
 ENV HF_HOME=/app/.cache/huggingface
 RUN mkdir -p models .cache/huggingface && chmod -R 777 models .cache
 EXPOSE 8000
-CMD ["sh", "-c", "python -m src.safety_guardrails.download_models && exec fastapi run main.py --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "python -m src.safety_guardrails.ops.download_models && exec fastapi run main.py --host 0.0.0.0 --port 8000"]

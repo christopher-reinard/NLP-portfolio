@@ -3,10 +3,15 @@ import statistics
 import time
 from pathlib import Path
 
-from src.safety_guardrails.data import read_jsonl
-from src.safety_guardrails.inference import get_detector, get_toxicity_models, toxicity
-from src.safety_guardrails.regex_detector import RegexDetector
-from src.safety_guardrails.schemas import ModelEnum
+from src.safety_guardrails.api.schemas import ModelEnum
+from src.safety_guardrails.core.data import read_jsonl
+from src.safety_guardrails.core.paths import SPLITS_DIR
+from src.safety_guardrails.detectors.regex import RegexDetector
+from src.safety_guardrails.services.inference import (
+    get_detector,
+    get_toxicity_models,
+    toxicity,
+)
 
 MODEL_DIRS = {
     "regex": None,
@@ -32,7 +37,7 @@ def timed(run, texts: list[str]) -> tuple[float, float]:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data", default="data/dev.jsonl")
+    parser.add_argument("--data", default=str(SPLITS_DIR / "dev.jsonl"))
     parser.add_argument("--n", type=int, default=200)
     args = parser.parse_args()
 

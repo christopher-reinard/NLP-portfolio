@@ -2,7 +2,7 @@ import time
 
 from datasets import load_dataset
 
-from src.safety_guardrails.inference import toxicity
+from src.safety_guardrails.services.inference import toxicity
 
 
 def scores_and_labels(split) -> tuple[list[float], list[bool]]:

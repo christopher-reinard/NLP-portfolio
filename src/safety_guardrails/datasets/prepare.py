@@ -7,9 +7,10 @@ import pyarrow.parquet as pq
 from datasets import load_dataset
 from huggingface_hub import HfFileSystem
 
-from src.safety_guardrails.data import Example, read_jsonl, write_jsonl
-from src.safety_guardrails.labels import HONORIFICS, NER_TO_LABEL, OPENPII_TO_LABEL
-from src.safety_guardrails.spans import Span
+from src.safety_guardrails.core.data import Example, read_jsonl, write_jsonl
+from src.safety_guardrails.core.labels import HONORIFICS, NER_TO_LABEL, OPENPII_TO_LABEL
+from src.safety_guardrails.core.paths import SOURCE_DATA_DIR, SPLITS_DIR
+from src.safety_guardrails.core.spans import Span
 
 SEED = 42
 LANGS = ("de", "en")
@@ -19,7 +20,7 @@ OPENPII_PARQUET = "datasets/ai4privacy/pii-masking-openpii-1m@refs%2Fconvert%2Fp
 GERMEVAL = "GermanT5/germeval2014"
 CONLL = "lhoestq/conll2003"
 CONLL_TAGS = ("O", "B-PER", "I-PER", "B-ORG", "I-ORG", "B-LOC", "I-LOC", "B-MISC", "I-MISC")
-COMPANY_TERMS = "resources/pii_company_terms_5k_en_de.jsonl"
+COMPANY_TERMS = SOURCE_DATA_DIR / "company_terms.jsonl"
 
 
 def trim(text: str, span: Span) -> Span:
@@ -143,7 +144,7 @@ def main() -> None:
     }
     for name, examples in splits.items():
         rng.shuffle(examples)
-        write_jsonl(f"data/{name}.jsonl", examples)
+        write_jsonl(SPLITS_DIR / f"{name}.jsonl", examples)
         print(f"{name}: {len(examples)} examples")
 
 

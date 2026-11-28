@@ -2,7 +2,7 @@ import os
 
 from huggingface_hub import snapshot_download
 
-from src.safety_guardrails.inference import get_toxicity_models
+from src.safety_guardrails.services.inference import get_toxicity_models
 
 
 def main() -> None:

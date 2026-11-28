@@ -5,16 +5,17 @@ from pathlib import Path
 import lightning as L
 from lightning.pytorch.callbacks import EarlyStopping
 
-from src.safety_guardrails.r_bilstm_data import RBiLSTMDataModule
-from src.safety_guardrails.r_bilstm_model import LitBiLSTMCRF
+from src.safety_guardrails.core.paths import SPLITS_DIR
+from src.safety_guardrails.detectors.bilstm.data import RBiLSTMDataModule
+from src.safety_guardrails.detectors.bilstm.model import LitBiLSTMCRF
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Train a BiLSTM-CRF with XLM-R input IDs")
     parser.add_argument("--tokenizer", default="FacebookAI/xlm-roberta-base")
-    parser.add_argument("--train", default="data/train.jsonl")
-    parser.add_argument("--dev", default="data/dev.jsonl")
-    parser.add_argument("--test", default="data/test.jsonl")
+    parser.add_argument("--train", default=str(SPLITS_DIR / "train.jsonl"))
+    parser.add_argument("--dev", default=str(SPLITS_DIR / "dev.jsonl"))
+    parser.add_argument("--test", default=str(SPLITS_DIR / "test.jsonl"))
     parser.add_argument("--out", default="models/r-bilstm-pii")
     parser.add_argument("--epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=32)

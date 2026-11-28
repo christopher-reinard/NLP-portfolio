@@ -1,0 +1,2 @@
+{"text":"Contact a@b.de","lang":"en","source":"smoke","spans":[{"start":8,"end":14,"label":"EMAIL"}]}
+{"text":"Nothing private here.","lang":"en","source":"smoke","spans":[]}

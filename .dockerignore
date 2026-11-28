@@ -1,6 +1,11 @@
 .venv
 .git
-data
-models
+/data
+/models
+**/splits
+**/previous_splits
+**/company_terms
+src/safety_guardrails/data/ner.csv
+src/safety_guardrails/data/ner_dataset.csv
 lightning_logs
 **/__pycache__
