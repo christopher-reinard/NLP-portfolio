@@ -1,29 +1,34 @@
----
-title: PII Guardrail
-sdk: docker
-app_port: 8000
----
-
 # NLP-portfolio
 Repository for NLP class Project
 
-Group Members and contribution
-
-
-|Group Member     |Contribution             |
+## Group Members and contribution
+### Overall Contribution
+|Group Member     |Main Contribution        |
 |-----------------|-------------------------|
-|Svetlana Gorovaia|
-|Lorenz Pfeifer   |
-|Peter Möhle      |
+|Svetlana Gorovaia|LORA Fine Tune
+|Lorenz Pfeifer   |PII and Safety Guardrails
+|Peter Möhle      |LORA Fine Tune
 |Christopher Kohar|PII and Safety Guardrails|
 
-## How to Develop
-```bash
-uv sync
-uv run fastapi dev
-```
+### Detailed Contributions
+#### Lorenz Pfeifer
+- 
 
-## Code layout
+#### Christopher Kohar
+- Training of BiLSTM-CRF Baseline
+- Repo Structure Cleanup
+
+#### Peter Möhle
+- Manual Adversarial dataset creation
+
+
+#### Svetlana Gorovaia
+- 
+
+
+# PII Guardrail
+
+## Code Structure 
 
 - `src/safety_guardrails/api/`: FastAPI routes and request/response schemas
 - `src/safety_guardrails/core/`: shared spans, labels, masking, and JSONL types
@@ -33,38 +38,20 @@ uv run fastapi dev
 - `src/safety_guardrails/datasets/` and `training/`: data preparation and model training
 - `src/safety_guardrails/evaluation/` and `ops/`: evaluation workflows and model setup
 
-# How to run training pipeline:
-1. Put your environment files in a config.env 
-
-## Dataset Link
-
-Used for playground.ipynb: https://www.kaggle.com/datasets/abhinavwalia95/entity-annotated-corpus
-
-
-## Extra Notes for PII:
-1. For Named Entity Recognition, dataset is list of tokens/words, then outputs a list of token classifications
-2. The classifications are from 0 to n, each dataset has their own classification
-3. The classifications usually have things like PERSON, ORG, LOC, MISC, (PROBLEM, TREATMENT, TEST) for medical
-4. They can also have BIOES identifiers, since an entity can span multiple tokens
-    - B = Beginning
-    - I = Inside
-    - E = End
-    - O = Outside/Not an Entity
-    - S = Single Token entity
-
-## Dataset used: 
 ## PII guardrail: data and evaluation
 
     uv run python -m src.safety_guardrails.datasets.prepare
 
-This downloads the sources from Hugging Face and writes `src/safety_guardrails/data/splits/train.jsonl`, `dev.jsonl` and `test.jsonl` (generated splits are ignored by git). It uses seed 42, so the splits are identical on every machine.
+This downloads the sources from Hugging Face and writes `src/safety_guardrails/data/splits/train.jsonl`, `dev.jsonl` and `test.jsonl` (generated splits are ignored by git). For our experiment, we seed 42 (because it's AI generated seed), so the splits are identical on every machine. The prepare script takes about 4 minutes to run without any logging.
 
 | Source | Language | Train | Dev | Test |
 |---|---|---:|---:|---:|
-| ai4privacy OpenPII 1M (synthetic) | de, en | 40,000 | 4,000 | 4,000 |
+| ai4privacy OpenPII 1M | de, en | 40,000 | 4,000 | 4,000 |
 | GermEval 2014 | de | 24,000 | 2,200 | 5,100 |
 | CoNLL-2003 | en | 14,041 | 3,250 | 3,453 |
-| Company terms (synthetic, `src/safety_guardrails/data/sources/company_terms.jsonl`) | de, en | 4,035 | 449 | 516 |
+| Company terms (synthetic) | de, en | 4,035 | 449 | 516 |
+
+Company Term dataset can be found at `src/safety_guardrails/data/sources/company_terms.jsonl`
 
 OpenPII dev and test come from its validation split, GermEval and CoNLL use their own splits. The company-term texts are split by sentence template (80/10/10), so no template appears in two splits. GermEval and CoNLL are pre-tokenized, so their text is the tokens joined by single spaces.
 
@@ -103,7 +90,7 @@ Defined in `src/safety_guardrails/core/labels.py`. Detectors find every label; m
 
 ORG, MISC and OTH from GermEval and CoNLL become no label: OpenPII never marks organizations, so keeping them would contradict it. Adjacent OpenPII spans with the same label, such as a given name followed by a surname, are joined into one span.
 
-### Detector contract
+### Detector
 
 Every detector is a class with a no-argument constructor and one method:
 
@@ -153,7 +140,7 @@ Use `--limit 300 --epochs 1` for a short smoke run.
 
 `POST /safety_guardrails/proxy/v1/chat/completions` is an OpenAI-compatible proxy. It masks every message, forwards the request to `{X-Upstream-Base-Url}/chat/completions` (default `https://api.openai.com/v1`, or `PROXY_UPSTREAM_BASE_URL`) with the caller's `Authorization` header, and puts the original values back into the answer. `X-Guardrail-Model` selects the detector. The upstream is always called without streaming, because placeholders can only be replaced in the complete answer; if the client asked for a stream, the finished answer comes back as a single server-sent event. `GET /safety_guardrails/proxy/v1/models` passes the upstream model list through. With `GUARDRAIL_LOG_EXCHANGES=1` the proxy logs every placeholder with its original value, the last message as sent upstream and the upstream answer before unmasking; this writes personal data into the log, so use it only for local demos. The response headers `X-Guardrail-Masked` and `X-Guardrail-Toxicity` report how many values were masked and the highest toxicity score.
 
-Models are loaded from `models/xlmr-pii-v2` (`xlm-r`, the default, trained with the company terms), `models/xlmr-pii` (`xlm-r-v1`) and `models/r-bilstm-pii/version_0` (`bilstm`).
+Models are loaded from `models/xlmr-pii-v2` (`xlm-r`, the default, trained with the company terms), `models/xlmr-pii` (`xlm-r-v1`) and `models/r-bilstm-pii/version_x` (`bilstm`).
 
 ### Keeping a value on purpose
 
@@ -294,6 +281,38 @@ The final model was evaluated once on `src/safety_guardrails/data/splits/test.js
 | Company terms de / en | 0.975 / 0.962 |
 
 False-positive rate: 2.5% (121 of 4,755 texts without PII get something masked). The test numbers are within one point of dev (micro F1 0.969 against 0.975), so the model selection on dev loss did not overfit dev. The weakest sources are the real news texts of GermEval and CoNLL, whose `LOCATION` and `PERSON` spans are harder than the synthetic OpenPII ones; the adversarial set above shows how much lower recall is on deliberately hard inputs.
+
+### Test results (BiLSTM-CRF)
+
+| Label | P | R | F1 | R overlap | Support |
+|---|---:|---:|---:|---:|---:|
+| `AGE` | 0.770 | 0.791 | 0.780 | 0.969 | 1,496 |
+| `COMPANY_TERM` | 0.942 | 0.948 | 0.945 | 1.000 | 442 |
+| `CREDIT_CARD` | 0.840 | 0.848 | 0.844 | 0.989 | 934 |
+| `DATE` | 0.931 | 0.939 | 0.935 | 1.000 | 3,767 |
+| `EMAIL` | 0.990 | 0.990 | 0.990 | 1.000 | 2,259 |
+| `GENDER` | 0.994 | 0.995 | 0.994 | 0.995 | 1,450 |
+| `IBAN` | 0.945 | 0.957 | 0.951 | 1.000 | 163 |
+| `ID_NUMBER` | 0.862 | 0.860 | 0.861 | 0.989 | 3,907 |
+| `JOB_TITLE` | 0.000 | 0.000 | 0.000 | 0.000 | 120 |
+| `LOCATION` | 0.863 | 0.815 | 0.839 | 0.839 | 5,618 |
+| `PERSON` | 0.882 | 0.872 | 0.877 | 0.907 | 7,791 |
+| `PHONE` | 0.889 | 0.901 | 0.895 | 0.992 | 1,654 |
+| `STREET` | 0.905 | 0.900 | 0.903 | 0.966 | 1,719 |
+| `TITLE` | 0.925 | 0.993 | 0.957 | 0.994 | 1,928 |
+| `ZIPCODE` | 0.869 | 0.873 | 0.871 | 0.972 | 1,294 |
+| **micro** | **0.893** | **0.885** | **0.889** | | **34,542** |
+
+| Source | Micro F1 |
+|---|---:|
+| Company terms de | 0.910 |
+| Company terms en | 0.905 |
+| CoNLL-2003 en | 0.804 |
+| GermEval 2014 de | 0.715 |
+| OpenPII de | 0.909 |
+| OpenPII en | 0.929 |
+
+False-positive rate: 8.3% (397 of 4,755 texts without PII flagged).
 
 ### Toxicity threshold
 
