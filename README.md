@@ -12,7 +12,9 @@ Repository for NLP class Project
 
 ### Detailed Contributions
 #### Lorenz Pfeifer
-- 
+- Fine-tuning and evaluation of XLM-R, adversarial evaluation
+- Masking, toxicity check and the OpenAI-compatible proxy API
+- Docker setup with Open WebUI
 
 #### Christopher Kohar
 - Training of BiLSTM-CRF Baseline
