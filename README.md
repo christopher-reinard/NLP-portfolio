@@ -42,7 +42,7 @@ Repository for NLP class Project
 
     uv run python -m src.safety_guardrails.datasets.prepare
 
-This downloads the sources from Hugging Face and writes `src/safety_guardrails/data/splits/train.jsonl`, `dev.jsonl` and `test.jsonl` (generated splits are ignored by git). For our experiment, we seed 42 (because it's AI generated seed), so the splits are identical on every machine. The prepare script takes about 4 minutes to run without any logging.
+This downloads the sources from Hugging Face and writes `src/safety_guardrails/data/splits/train.jsonl`, `dev.jsonl` and `test.jsonl` (generated splits are ignored by git). For our experiment, we seed 42 so the splits are identical on every machine. The prepare script takes about 4 minutes to run without any logging.
 
 | Source | Language | Train | Dev | Test |
 |---|---|---:|---:|---:|
@@ -134,13 +134,14 @@ Use `--limit 300 --epochs 1` for a short smoke run.
 
 ### API
 
+    uv sync
     uv run fastapi dev
 
 `POST /safety_guardrails/filter?model_selection=xlm-r` (or `xlm-r-v1`, `bilstm`; a dropdown in `/docs`) takes `{"input_string": "..."}` and returns the masked text, the masked entities with their placeholders, the detected attributes that stay visible (`AGE`, `GENDER`, `TITLE`), the values kept on purpose, the toxicity score and the flags `pii`, `toxic` and `override` (score at least 0.5). Toxicity is the highest score over all sentences and two classifiers, `textdetox/xlmr-large-toxicity-classifier-v2` and `gravitee-io/distilbert-multilingual-toxicity-classifier`. IBANs (with checksum validation) and email addresses are found by regex, everything else by the selected model; on overlap the regex wins. The same value gets the same placeholder, e.g. `[PERSON_1]`.
 
 `POST /safety_guardrails/proxy/v1/chat/completions` is an OpenAI-compatible proxy. It masks every message, forwards the request to `{X-Upstream-Base-Url}/chat/completions` (default `https://api.openai.com/v1`, or `PROXY_UPSTREAM_BASE_URL`) with the caller's `Authorization` header, and puts the original values back into the answer. `X-Guardrail-Model` selects the detector. The upstream is always called without streaming, because placeholders can only be replaced in the complete answer; if the client asked for a stream, the finished answer comes back as a single server-sent event. `GET /safety_guardrails/proxy/v1/models` passes the upstream model list through. With `GUARDRAIL_LOG_EXCHANGES=1` the proxy logs every placeholder with its original value, the last message as sent upstream and the upstream answer before unmasking; this writes personal data into the log, so use it only for local demos. The response headers `X-Guardrail-Masked` and `X-Guardrail-Toxicity` report how many values were masked and the highest toxicity score.
 
-Models are loaded from `models/xlmr-pii-v2` (`xlm-r`, the default, trained with the company terms), `models/xlmr-pii` (`xlm-r-v1`) and `models/r-bilstm-pii/version_x` (`bilstm`).
+Models are loaded from `models/xlmr-pii-v2` (`xlm-r`, the default, trained with the company terms), `models/xlmr-pii` (`xlm-r-v1`) and `models/r-bilstm-pii/version_0` (`bilstm`).
 
 ### Keeping a value on purpose
 
@@ -232,19 +233,6 @@ Results on the 204 cases (95 with PII, 46 toxic), whole filter including the reg
 | PII false-positive rate | 0.9% (1/109) | 42.2% (46/109) | 33.9% (37/109) | 33.9% (37/109) |
 
 Toxicity does not depend on the PII model: 76.1% of the toxic texts are caught (35/46), and 19.0% of the others are flagged (30/158). Most false alarms come from the gravitee classifier (27 of 158 alone, TextDetox alone 8); whether to drop it has to be decided on GermEval 2018, not on this set. Many PII false positives are public or fictional names (Dietmar Hopp, Harry Potter, Gandalf), Swabian or Bavarian insults read as names, and the eponym `Morbus Crohn`; most misses are spelled-out or obfuscated numbers and addresses. The BiLSTM-CRF here is `bilstm-piiv3`, which never predicts `JOB_TITLE`.
-
-### Dev results
-
-
-| | XLM-R v1 | BiLSTM-CRF | XLM-R v2 (`xlm-r`) |
-|---|---:|---:|---:|
-| Micro F1, dev without company terms | 0.975 | 0.898 | – |
-| Micro F1, dev with company terms | 0.955 | – | 0.975 |
-| GermEval 2014 | 0.907 | 0.705 | 0.906 |
-| CoNLL-2003 | 0.942 | 0.862 | 0.943 |
-| OpenPII de / en | 0.983 / 0.986 | 0.906 / 0.920 | 0.984 / 0.986 |
-| Company terms de / en | 0.636 / 0.664 | – | 0.974 / 0.966 |
-| False-positive rate | 2.2% | 5.4% | 2.1% |
 
 The BiLSTM-CRF was trained before the company terms were added, so it has no numbers on them yet.
 
