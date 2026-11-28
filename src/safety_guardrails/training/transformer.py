@@ -12,6 +12,7 @@ from transformers import (
 )
 
 from src.safety_guardrails.core.data import Example, read_jsonl
+from src.safety_guardrails.core.paths import SPLITS_DIR
 from src.safety_guardrails.detectors.transformer import BIO_TAGS, MAX_LENGTH, tags_for_offsets
 
 
@@ -52,8 +53,8 @@ def main() -> None:
     parser.add_argument("--limit", type=int, help="use only the first N train and dev examples, for smoke tests")
     args = parser.parse_args()
 
-    train = read_jsonl("data/train.jsonl")[: args.limit]
-    dev = read_jsonl("data/dev.jsonl")[: args.limit]
+    train = read_jsonl(SPLITS_DIR / "train.jsonl")[: args.limit]
+    dev = read_jsonl(SPLITS_DIR / "dev.jsonl")[: args.limit]
     tokenizer = AutoTokenizer.from_pretrained(args.base_model)
     model = AutoModelForTokenClassification.from_pretrained(
         args.base_model,

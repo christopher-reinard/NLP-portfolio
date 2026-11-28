@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from src.safety_guardrails.api.schemas import ModelEnum
 from src.safety_guardrails.core.labels import LABELS, MASKED_BY_DEFAULT
+from src.safety_guardrails.core.paths import EVALUATION_DATA_DIR
 from src.safety_guardrails.core.spans import Span, merge
 from src.safety_guardrails.detectors.regex import RegexDetector
 from src.safety_guardrails.services.inference import TOXICITY_THRESHOLD, get_detector, toxicity
@@ -92,7 +93,7 @@ def report(name: str, cases: list[Case], predictions: list[list[Span]], scores: 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data", default="eval/adversarial.jsonl")
+    parser.add_argument("--data", default=str(EVALUATION_DATA_DIR / "adversarial.jsonl"))
     parser.add_argument("--models", nargs="+", default=["regex", *[m.value for m in ModelEnum]])
     parser.add_argument("--show-failures", action="store_true")
     args = parser.parse_args()

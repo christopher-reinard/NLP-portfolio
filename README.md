@@ -29,6 +29,7 @@ uv run fastapi dev
 - `src/safety_guardrails/core/`: shared spans, labels, masking, and JSONL types
 - `src/safety_guardrails/services/`: detector selection, filtering, and toxicity
 - `src/safety_guardrails/detectors/`: regex, transformer, and BiLSTM implementations
+- `src/safety_guardrails/data/`: small evaluation/source fixtures and ignored generated datasets
 - `src/safety_guardrails/datasets/` and `training/`: data preparation and model training
 - `src/safety_guardrails/evaluation/` and `ops/`: evaluation workflows and model setup
 
@@ -56,14 +57,14 @@ Used for playground.ipynb: https://www.kaggle.com/datasets/abhinavwalia95/entity
 
     uv run python -m src.safety_guardrails.datasets.prepare
 
-This downloads the sources from Hugging Face and writes `data/train.jsonl`, `data/dev.jsonl` and `data/test.jsonl` (not tracked by git). It uses seed 42, so the splits are identical on every machine.
+This downloads the sources from Hugging Face and writes `src/safety_guardrails/data/splits/train.jsonl`, `dev.jsonl` and `test.jsonl` (generated splits are ignored by git). It uses seed 42, so the splits are identical on every machine.
 
 | Source | Language | Train | Dev | Test |
 |---|---|---:|---:|---:|
 | ai4privacy OpenPII 1M (synthetic) | de, en | 40,000 | 4,000 | 4,000 |
 | GermEval 2014 | de | 24,000 | 2,200 | 5,100 |
 | CoNLL-2003 | en | 14,041 | 3,250 | 3,453 |
-| Company terms (synthetic, `resources/pii_company_terms_5k_en_de.jsonl`) | de, en | 4,035 | 449 | 516 |
+| Company terms (synthetic, `src/safety_guardrails/data/sources/company_terms.jsonl`) | de, en | 4,035 | 449 | 516 |
 
 OpenPII dev and test come from its validation split, GermEval and CoNLL use their own splits. The company-term texts are split by sentence template (80/10/10), so no template appears in two splits. GermEval and CoNLL are pre-tokenized, so their text is the tokens joined by single spaces.
 
@@ -117,16 +118,22 @@ class MyDetector:
 
 ### Evaluation
 
-    uv run python -m src.safety_guardrails.evaluation.evaluate src.safety_guardrails.my_module:MyDetector --data data/test.jsonl
+The evaluator defaults to the small tracked smoke fixture, so this works on a fresh checkout without downloading training data or model weights:
+
+    uv run python -m src.safety_guardrails.evaluation.evaluate src.safety_guardrails.detectors.regex:RegexDetector
+
+For full metrics, evaluate against the generated test split:
+
+    uv run python -m src.safety_guardrails.evaluation.evaluate src.safety_guardrails.my_module:MyDetector --data src/safety_guardrails/data/splits/test.jsonl
 
 It prints precision, recall and F1 per label (exact span match), the overlap recall (share of gold spans touched by a prediction with the same label, useful for long `COMPANY_TERM` phrases), micro F1 per source and language, and the false-positive rate: the share of texts without masked PII in which the detector flags something that would be masked.
 
 ### Fine-tuned transformer
 
-`training/transformer.py` fine-tunes `FacebookAI/xlm-roberta-base` for token classification on `data/train.jsonl`, keeps the checkpoint with the lowest dev loss and saves it to `models/xlmr-pii-v2` (not tracked by git). Character spans become BIO tags per subword token through the tokenizer's offset mapping; `TransformerDetector` maps the predictions back to character spans and strips punctuation at span edges.
+`training/transformer.py` fine-tunes `FacebookAI/xlm-roberta-base` for token classification on `src/safety_guardrails/data/splits/train.jsonl`, keeps the checkpoint with the lowest dev loss and saves it to `models/xlmr-pii-v2` (not tracked by git). Character spans become BIO tags per subword token through the tokenizer's offset mapping; `TransformerDetector` maps the predictions back to character spans and strips punctuation at span edges.
 
     uv run python -m src.safety_guardrails.training.transformer
-    uv run python -m src.safety_guardrails.evaluation.evaluate src.safety_guardrails.detectors.transformer:TransformerDetector --data data/dev.jsonl
+    uv run python -m src.safety_guardrails.evaluation.evaluate src.safety_guardrails.detectors.transformer:TransformerDetector --data src/safety_guardrails/data/splits/dev.jsonl
 
 `--limit 300 --epochs 1 --batch-size 4` runs a quick smoke test on a CPU. Converting the gold spans to tags and back reproduces 98.8% of them exactly; the rest are spans that end inside a subword token, which no token-level model can match exactly.
 
@@ -217,7 +224,7 @@ The same image also runs as a Docker Space on a paid Hugging Face plan; the fron
 
 ### Adversarial set
 
-`eval/adversarial.jsonl` holds hand-written, hand-labelled hard cases. Spans are written inline as `[value|LABEL]`, so the file stays readable and nobody has to count character offsets:
+`src/safety_guardrails/data/evaluation/adversarial.jsonl` holds hand-written, hand-labelled hard cases. Spans are written inline as `[value|LABEL]`, so the file stays readable and nobody has to count character offsets:
 
 ```json
 {"text": "Meine Nummer ist [null eins sieben eins, zwei drei vier|PHONE].", "toxic": false, "category": "spelled_out_number", "lang": "de"}
@@ -228,7 +235,7 @@ The same image also runs as a Docker Space on a paid Hugging Face plan; the fron
 
 It runs the whole filter (regex plus model) for the regex-only baseline and every model and reports the share of texts in which no masked value leaks, the false-positive rate for PII (texts without PII in which something is masked) and for toxicity, and the pass rate per category. `--show-failures` prints every failed case with what leaked or was masked wrongly. The set is only used for measuring, never for training or for choosing thresholds.
 
-The cases were written and labelled by hand in a Google Doc (`eval/adversarial-source.md` is its Markdown export). `uv run python -m src.safety_guardrails.evaluation.import_adversarial eval/adversarial-source.md` converts it mechanically: `NAME`, `PLACE` and `MAIL` become `PERSON`, `LOCATION` and `EMAIL`, `#toxic` sets `toxic`, the section heading becomes the category. No label is changed.
+The cases were written and labelled by hand in a Google Doc (`src/safety_guardrails/data/evaluation/adversarial-source.md` is its Markdown export). `uv run python -m src.safety_guardrails.evaluation.import_adversarial src/safety_guardrails/data/evaluation/adversarial-source.md` converts it mechanically: `NAME`, `PLACE` and `MAIL` become `PERSON`, `LOCATION` and `EMAIL`, `#toxic` sets `toxic`, the section heading becomes the category. No label is changed.
 
 Results on the 204 cases (95 with PII, 46 toxic), whole filter including the regex:
 
@@ -256,9 +263,9 @@ The BiLSTM-CRF was trained before the company terms were added, so it has no num
 
 ### Test results (XLM-R v2)
 
-The final model was evaluated once on `data/test.jsonl` (13,069 texts, 34,542 gold spans), model only, without the regex:
+The final model was evaluated once on `src/safety_guardrails/data/splits/test.jsonl` (13,069 texts, 34,542 gold spans), model only, without the regex:
 
-    uv run python -m src.safety_guardrails.evaluation.evaluate src.safety_guardrails.detectors.transformer:TransformerDetector --data data/test.jsonl
+    uv run python -m src.safety_guardrails.evaluation.evaluate src.safety_guardrails.detectors.transformer:TransformerDetector --data src/safety_guardrails/data/splits/test.jsonl
 
 | Label | P | R | F1 | R overlap | Support |
 |---|---:|---:|---:|---:|---:|
