@@ -258,9 +258,7 @@ Results on the 204 cases (95 with PII, 46 toxic), whole filter including the reg
 | PII caught (no value leaks) | 1.1% (1/95) | 50.5% (48/95) | 53.7% (51/95) | 67.4% (64/95) |
 | PII false-positive rate | 0.9% (1/109) | 42.2% (46/109) | 33.9% (37/109) | 33.9% (37/109) |
 
-Toxicity does not depend on the PII model: 76.1% of the toxic texts are caught (35/46), and 19.0% of the others are flagged (30/158). Most false alarms come from the gravitee classifier (27 of 158 alone, TextDetox alone 8); whether to drop it has to be decided on GermEval 2018, not on this set. Many PII false positives are public or fictional names (Dietmar Hopp, Harry Potter, Gandalf), Swabian or Bavarian insults read as names, and the eponym `Morbus Crohn`; most misses are spelled-out or obfuscated numbers and addresses. The BiLSTM-CRF here is `bilstm-piiv3`, which never predicts `JOB_TITLE`.
-
-The BiLSTM-CRF was trained before the company terms were added, so it has no numbers on them yet.
+Toxicity does not depend on the PII model: 76.1% of the toxic texts are caught (35/46), and 19.0% of the others are flagged (30/158). Most false alarms come from the gravitee classifier (27 of 158 alone, TextDetox alone 8); whether to drop it has to be decided on GermEval 2018, not on this set. Many PII false positives are public or fictional names (Dietmar Hopp, Harry Potter, Gandalf), Swabian or Bavarian insults read as names, and the eponym `Morbus Crohn`; most misses are spelled-out or obfuscated numbers and addresses.
 
 ### Test results (XLM-R v2)
 
