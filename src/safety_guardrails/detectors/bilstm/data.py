@@ -22,7 +22,8 @@ class RNERDataset(Dataset):
         input_ids, labels = self.examples[index]
         return torch.tensor(input_ids, dtype=torch.long), torch.tensor(labels, dtype=torch.long)
 
-
+# Pads a batch of tokenized examples for the BiLSTM model.
+# LSTM doesn't need padding or seq length but we need it for parallelization
 def collate_ner(batch: list[tuple[torch.Tensor, torch.Tensor]], pad_token_id: int) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     input_ids, labels = zip(*batch)
     lengths = torch.tensor([len(sequence) for sequence in input_ids], dtype=torch.long)

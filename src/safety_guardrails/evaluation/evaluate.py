@@ -20,7 +20,10 @@ def f1(tp: int, fp: int, fn: int) -> tuple[float, float, float]:
     f = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
     return precision, recall, f
 
-
+# Evaluate a detector on a list of examples and print the results.
+# TP is counted if the predicted span matches the gold span exactly, 
+# FP if the predicted span is not in the gold spans
+# FN if the gold span is not in the predicted spans.
 def evaluate(examples: list[Example], predictions: list[list[Span]]) -> None:
     tp, fp, fn, touched = Counter(), Counter(), Counter(), Counter()
     groups: dict[str, Counter] = defaultdict(Counter)

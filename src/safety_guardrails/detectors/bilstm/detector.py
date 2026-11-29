@@ -9,7 +9,7 @@ from src.safety_guardrails.detectors.bilstm.tokenization import RTokenization
 
 DEFAULT_MODEL_DIR = "models/r-bilstm-pii/version_0"
 
-
+# Returns the spans of the text that is predicted (from pred to data)
 def spans_from_predictions(
     text: str,
     offsets: list[tuple[int, int]],

@@ -16,7 +16,8 @@ class TokenizedExample:
     offsets: list[tuple[int, int]]
     labels: list[int]
 
-
+# Converts character offsets to BIO tags for the BiLSTM model.
+# If there are overlapping spans, the first one in the list takes precedence.
 def tags_for_offsets(offsets: list[tuple[int, int]], spans: list[Span]) -> list[int]:
     tags: list[int] = []
     active: set[Span] = set()
@@ -38,7 +39,8 @@ def tags_for_offsets(offsets: list[tuple[int, int]], spans: list[Span]) -> list[
 
     return tags
 
-
+# Tokenizer for BiLSTM model
+# We use XLMR tokenizer.
 class RTokenization:
     def __init__(self, tokenizer_name: str, max_length: int = 512):
         self.tokenizer: PreTrainedTokenizerBase = AutoTokenizer.from_pretrained(tokenizer_name)
