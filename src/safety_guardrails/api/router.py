@@ -56,10 +56,20 @@ def mask_content(content, mapping: Mapping, model: ModelEnum) -> tuple[object, f
 
 def upstream_url(header_value: str | None) -> str:
     url = (header_value or os.environ.get("PROXY_UPSTREAM_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
-    allowed = [u.strip().rstrip("/") for u in os.environ.get("ALLOWED_UPSTREAMS", "").split(",") if u.strip()]
+    allowed = env_list("ALLOWED_UPSTREAMS")
     if allowed and url not in allowed:
         raise HTTPException(403, f"upstream {url} is not in ALLOWED_UPSTREAMS")
     return url
+
+
+def env_list(name: str) -> list[str]:
+    return [item.strip().rstrip("/") for item in os.environ.get(name, "").split(",") if item.strip()]
+
+
+def upstream_headers(authorization: str | None) -> dict[str, str]:
+    if key := os.environ.get("PROXY_UPSTREAM_API_KEY"):
+        return {"Authorization": f"Bearer {key}"}
+    return {"Authorization": authorization} if authorization else {}
 
 
 def as_event_stream(data: dict):
@@ -87,10 +97,14 @@ async def proxy_models(
     authorization: Annotated[str | None, Header()] = None,
     x_upstream_base_url: Annotated[str | None, Header()] = None,
 ) -> JSONResponse:
-    headers = {"Authorization": authorization} if authorization else {}
     async with httpx.AsyncClient(timeout=30) as client:
-        upstream_response = await client.get(f"{upstream_url(x_upstream_base_url)}/models", headers=headers)
-    return JSONResponse(upstream_response.json(), status_code=upstream_response.status_code)
+        upstream_response = await client.get(
+            f"{upstream_url(x_upstream_base_url)}/models", headers=upstream_headers(authorization)
+        )
+    data = upstream_response.json()
+    if (allowed := env_list("ALLOWED_MODELS")) and isinstance(data.get("data"), list):
+        data["data"] = [model for model in data["data"] if model.get("id") in allowed]
+    return JSONResponse(data, status_code=upstream_response.status_code)
 
 
 @pii_router.post("/proxy/v1/chat/completions")
@@ -102,6 +116,8 @@ async def proxy_chat_completions(
 ):
     upstream = upstream_url(x_upstream_base_url)
     body = await request.json()
+    if (allowed := env_list("ALLOWED_MODELS")) and body.get("model") not in allowed:
+        raise HTTPException(403, f"model {body.get('model')} is not in ALLOWED_MODELS")
     mapping = Mapping()
     worst = 0.0
     try:
@@ -115,9 +131,10 @@ async def proxy_chat_completions(
     body["stream"] = False
     body.pop("stream_options", None)
 
-    headers = {"Authorization": authorization} if authorization else {}
     async with httpx.AsyncClient(timeout=120) as client:
-        upstream_response = await client.post(f"{upstream}/chat/completions", json=body, headers=headers)
+        upstream_response = await client.post(
+            f"{upstream}/chat/completions", json=body, headers=upstream_headers(authorization)
+        )
 
     data = upstream_response.json()
     log_exchanges = os.environ.get("GUARDRAIL_LOG_EXCHANGES") == "1"

@@ -177,11 +177,16 @@ Put your API key into `.env` first. This starts the guardrail on port 8000 and O
 
 To let others chat through the guardrail without installing anything, expose Open WebUI instead of the API. Set these in `.env`:
 
-    WEBUI_AUTH=False
+    OPENAI_API_KEY=unused
+    PROXY_UPSTREAM_API_KEY=<your OpenAI key>
+    ALLOWED_MODELS=gpt-6-luna
     DEFAULT_MODELS=gpt-6-luna
+    WEBUI_AUTH=False
     GUARDRAIL_LOG_EXCHANGES=1
 
-`WEBUI_AUTH=False` removes the login, so everyone with the link chats with your `OPENAI_API_KEY`; set a monthly budget for that key in the OpenAI dashboard. Open WebUI only accepts it on a fresh data volume, so remove the old one once (this deletes all Open WebUI chats and accounts) and start with a tunnel to port 3000:
+Without a login every visitor is the Open WebUI admin and can read the connection settings and switch models there. So the real key lives only in the guardrail: `PROXY_UPSTREAM_API_KEY` replaces whatever key the caller sends, and `ALLOWED_MODELS` hides every other model from the list and answers `403` for them, whatever is changed in Open WebUI. Compose publishes the guardrail on `127.0.0.1` only, because with the server key anyone who reaches port 8000 spends it. Visitors still share one chat history, and the key pays for every message, so set a monthly budget for it in the OpenAI dashboard.
+
+Open WebUI only accepts `WEBUI_AUTH=False` on a fresh data volume, so remove the old one once (this deletes all Open WebUI chats and accounts) and start with a tunnel to port 3000:
 
     docker compose down
     docker volume rm "$(basename "$PWD" | tr '[:upper:]' '[:lower:]')_open-webui"
@@ -204,7 +209,7 @@ Hosting a Docker Space on Hugging Face needs a paid plan, so the guardrail is se
       -e ALLOWED_UPSTREAMS=https://api.openai.com/v1 \
       pii-guardrail
 
-On start the container downloads the model and the two toxicity classifiers (about 4 GB, a few minutes), then serves the API on port 8000. All four variables are optional:
+On start the container downloads the model and the two toxicity classifiers (about 4 GB, a few minutes), then serves the API on port 8000. All variables are optional:
 
 | Variable | Effect |
 |---|---|
@@ -212,6 +217,8 @@ On start the container downloads the model and the two toxicity classifiers (abo
 | `HF_TOKEN` | read token for `MODELS_REPO`, if the repo is private |
 | `GUARDRAIL_API_KEY` | when set, every request must send it as `X-Guardrail-Key`; `/docs` has an "Authorize" button for it |
 | `ALLOWED_UPSTREAMS` | comma-separated base URLs the proxy may forward to; anything else answers `403` |
+| `ALLOWED_MODELS` | comma-separated model ids the proxy lists and forwards; anything else answers `403` |
+| `PROXY_UPSTREAM_API_KEY` | key the proxy sends upstream instead of the caller's; only together with `GUARDRAIL_API_KEY` or on a private port |
 
 A model that is not installed answers `503`. Check that it works:
 
@@ -227,7 +234,7 @@ To make a running container reachable from outside for a demo, a free Cloudflare
 
 It prints a public `https://….trycloudflare.com` address that works as long as the command and the container run. Always set `GUARDRAIL_API_KEY` and `ALLOWED_UPSTREAMS` before exposing the container; without them anyone could use it as an open relay.
 
-The same image also runs as a Docker Space on a paid Hugging Face plan, with `sdk: docker` and `app_port: 8000` in the Space's README front matter and the four variables in the Space settings (the token and the key as secrets).
+The same image also runs as a Docker Space on a paid Hugging Face plan, with `sdk: docker` and `app_port: 8000` in the Space's README front matter and the variables in the Space settings (the token and the key as secrets).
 
 ### Adversarial set
 

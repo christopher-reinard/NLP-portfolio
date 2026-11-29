@@ -7,17 +7,19 @@ services:
       ALLOW_USER_OVERRIDE: ${ALLOW_USER_OVERRIDE:-1}
       MODELS_REPO: ${MODELS_REPO:-}
       HF_TOKEN: ${HF_TOKEN:-}
+      PROXY_UPSTREAM_API_KEY: ${PROXY_UPSTREAM_API_KEY:-}
+      ALLOWED_MODELS: ${ALLOWED_MODELS:-}
     volumes:
       - ./models:/app/models
       - huggingface:/app/.cache/huggingface
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
 
   open-webui:
     image: ghcr.io/open-webui/open-webui:v0.13.5
     environment:
       OPENAI_API_BASE_URL: http://guardrail:8000/safety_guardrails/proxy/v1
-      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-unused}
       ENABLE_OLLAMA_API: "false"
       DEFAULT_MODEL_PARAMS: '{"function_calling": "legacy"}'
       DEFAULT_MODELS: ${DEFAULT_MODELS:-}
