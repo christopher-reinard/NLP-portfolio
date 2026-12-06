@@ -9,5 +9,9 @@ src/safety_guardrails/data/ner.csv
 /models/
 src/safety_guardrails/data/splits/
 src/safety_guardrails/data/previous_splits/
+_LOCAL/
+
+src/lora/data/*
+src/lora/models/*
 
 .env
